@@ -24,3 +24,13 @@
 - 설정: H4와 동일한 손실·구조·초기값, 6 epoch, 선택은 val 3 scene(동일), 판정은 19 scene lite macro R@1m.
 - **Go / Pivot / Kill**: 19 scene lite macro R@1m이 H4 best 대비 ≥ +3 → Go(데이터 규모가 지렛대; GPU 확보 시 밀집 bank 전체로 scratch 재학습), +1 ~ +3 → Pivot(scene 수보다 scene당 negative 밀도·학습 길이 검토), ≤ +1 → Kill(이 구조에서 데이터 규모는 지렛대가 아님 → 입력 표현/구조로 전환).
 - 음성 대조: 같은 116 scene에서 8-way 손실로 fine-tune(사이클 6 대조군의 규모 확장판)은 CPU 시간이 허용되면 추가.
+
+## 19 val scene lite 재판정 (2026-12-04 00:40 KST) — **Go 확정**
+lite 프로토콜(cell당 base heading 1개 → 6 heading, 0.2 m grid, acoustic 단독), 19 val scene, 쿼리 10,208개.
+| encoder | pooled R@1m | scene macro R@1m | 원거리 혼동 (>5 m) | pilot 3 scene (lite) | Δ macro vs 고정 [scene-cluster 95% CI] | 개선 scene |
+|---|---|---|---|---|---|---|
+| 고정 encoder | 21.6 | 21.4 | 43.7% | 25.2 | — | — |
+| scene 내 다수 negative, epoch 2 | **25.2** | **24.9** | **41.8%** | 31.5 | **+3.5 [+2.1, +4.7]** | **17 / 19** |
+- 19 scene에서 scene-cluster CI가 0을 명확히 배제한다. 3 scene 전체 프로토콜의 +7.5는 lite에서 +6.3(pilot 3)으로 재현되고, 나머지 16 scene 평균 이득은 더 작지만(≈+3) 방향은 같다.
+- 이것이 이 프로젝트에서 **처음으로 scene 수준 통계가 뒷받침하는 개선**이다. 지금까지의 fusion/adapter 이득(+1~2)은 어느 것도 이 기준을 통과하지 못했다.
+- lite 프로토콜 보정: 고정 encoder가 pilot 3 scene에서 전체 프로토콜 28.9 → lite 25.2(heading 6개의 비용 ≈ −3.7 pt).
