@@ -25,12 +25,15 @@ from common import OUT, ROOT
 DEST = OUT / "dense_feat"
 
 
+INCLUDE_DENSE = False
+
+
 def list_records(split, scene, role, max_files=None, seed=0):
     """all base_acoustic_yaw_*.npy of a scene/role; pilot (p2000000+) and global-grid (p3000000+)
     namespaces are excluded so the training pool stays the corrected positives + mined negatives.
     With max_files, a seeded random subset of positions is kept (all headings of a position)."""
     root = ROOT / "RIR" / role / split / scene / "records"
-    dirs = sorted(p for p in root.iterdir() if int(p.name[1:]) < 2000000)
+    dirs = sorted(p for p in root.iterdir() if INCLUDE_DENSE or int(p.name[1:]) < 2000000)
     if max_files is not None and len(dirs) * 4 > max_files:
         rng = np.random.default_rng(seed); dirs = [dirs[i] for i in sorted(rng.choice(len(dirs), max_files // 4, replace=False))]
     return [f for p in dirs for f in sorted(p.glob("base_acoustic_yaw_*.npy"))]
@@ -51,7 +54,7 @@ def featurise(rir):
 
 
 def run_scene(split, scene, role, shard=512, readers=16, workers=8, max_files=None):
-    out = DEST / split / scene / role; out.mkdir(parents=True, exist_ok=True)
+    out = DEST / split / scene / role; out.mkdir(parents=True, exist_ok=True)   # DEST may be overridden by --dest
     if (out / "index.json").exists():
         return
     files = list_records(split, scene, role, max_files)
@@ -85,7 +88,12 @@ if __name__ == "__main__":
     p.add_argument("--roles", nargs="+", default=["Observed", "FP"]); p.add_argument("--readers", type=int, default=16)
     p.add_argument("--workers", type=int, default=8); p.add_argument("--max-fp-files", type=int, default=3000)
     p.add_argument("--all-split-scenes", action="store_true")
+    p.add_argument("--include-dense", action="store_true", help="also the p2000000+ dense proxy-bank positions (train dense scenes)")
+    p.add_argument("--dest", default=None, help="output folder name under outputs/hssd_research (default dense_feat)")
     a = p.parse_args()
+    INCLUDE_DENSE = a.include_dense
+    if a.dest:
+        DEST = OUT / a.dest
     scenes = json.loads((ROOT / "manifests/scene_splits_v1.json").read_text())[a.split] if a.all_split_scenes else a.scenes
     for s in scenes:
         for role in a.roles:

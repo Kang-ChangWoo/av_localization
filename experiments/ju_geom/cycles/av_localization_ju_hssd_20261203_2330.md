@@ -34,3 +34,8 @@ lite 프로토콜(cell당 base heading 1개 → 6 heading, 0.2 m grid, acoustic 
 - 19 scene에서 scene-cluster CI가 0을 명확히 배제한다. 3 scene 전체 프로토콜의 +7.5는 lite에서 +6.3(pilot 3)으로 재현되고, 나머지 16 scene 평균 이득은 더 작지만(≈+3) 방향은 같다.
 - 이것이 이 프로젝트에서 **처음으로 scene 수준 통계가 뒷받침하는 개선**이다. 지금까지의 fusion/adapter 이득(+1~2)은 어느 것도 이 기준을 통과하지 못했다.
 - lite 프로토콜 보정: 고정 encoder가 pilot 3 scene에서 전체 프로토콜 28.9 → lite 25.2(heading 6개의 비용 ≈ −3.7 pt).
+
+### 사이클 7 실행 메모 (2026-12-04 01:05 KST)
+- 추출된 train bank는 scene당 **positive 배열만**(총 31,193 = 92 position × 4 base 정도; mined negative는 별도 namespace가 아니라 pilot과 같은 p2000000+ 밀집 bank에 들어 있어 첫 추출에서 제외됨). 따라서 지금 돌아가는 H5 arm은 "scene 12 → 116" 효과를 **scene당 negative ≈ 270개** 조건에서 재는 것이며, 사이클 6(scene당 ≈ 3,400개)보다 negative 밀도가 낮다. H5가 Kill/Pivot이면 이 혼입이 첫 번째 대안 설명이다.
+- 보완: p2000000+ 밀집 bank를 scene당 ≤6,000 파일로 cap하여 별도 폴더(dense_feat_full)로 추출 중. 끝나면 "116 scene + 밀집 negative" arm을 추가한다.
+- 대조 arm: 같은 116 scene에서 쿼리당 무작위 in-scene negative 7개(8-way 상당)로 fine-tune → "negative 수" 효과를 데이터 규모를 고정한 채 분리.

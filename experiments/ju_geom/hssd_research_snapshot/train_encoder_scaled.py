@@ -72,6 +72,8 @@ def main():
     p.add_argument("--epochs", type=int, default=6); p.add_argument("--batch", type=int, default=32); p.add_argument("--bank", type=int, default=512)
     p.add_argument("--lr", type=float, default=1e-4); p.add_argument("--tau", type=float, default=0.07); p.add_argument("--seed", type=int, default=0)
     p.add_argument("--scenes", nargs="*", default=None); p.add_argument("--tag", default="scaled")
+    p.add_argument("--negatives", type=int, default=None,
+                   help="control: per-query random in-scene negatives (e.g. 7 -> 8-way) instead of the shared many-negative bank")
     a = p.parse_args()
     torch.manual_seed(a.seed); rng = np.random.default_rng(a.seed)
     cfg = read(V1 / "config.json"); index = read(V1 / "bank_index.json"); ready = read(V1 / "ready.json")
@@ -90,7 +92,11 @@ def main():
             b = banks[s]; qs = [b["queries"][i] for i in ids]
             oq = model(torch.tensor(np.stack([q["E"] for q in qs])), torch.tensor(np.stack([q["C"] for q in qs])))
             pos = np.array([q["pos"] for q in qs]); pool = np.setdiff1d(np.arange(len(b["E"])), pos)
-            take = rng.choice(pool, min(a.bank - len(pos), len(pool)), replace=False) if len(pool) else np.array([], int)
+            if a.negatives is not None:
+                # few-negative control: K random in-scene negatives per query, scored only against its own set
+                take = rng.choice(pool, min(a.negatives * len(qs), len(pool)), replace=False) if len(pool) else np.array([], int)
+            else:
+                take = rng.choice(pool, min(a.bank - len(pos), len(pool)), replace=False) if len(pool) else np.array([], int)
             sel = np.concatenate([pos, take]).astype(int)
             # bank features are in the base frame; roll each by the query's roll so positive and query share a frame
             Eb, Cb = b["E"][sel], b["C"][sel]
@@ -104,6 +110,12 @@ def main():
                 L[torch.tensor(rolls == r)] = lg
             dxy = np.linalg.norm(np.stack([q["xyz"] for q in qs])[:, None, [0, 2]] - b["xyz"][sel][None][:, :, [0, 2]], axis=2)
             ign = torch.tensor(dxy < 0.5); ign[tgt, tgt] = False
+            if a.negatives is not None:
+                # each query sees only its own positive + its own K negatives (others masked), like the 8-way recipe
+                own = torch.ones(len(qs), len(sel), dtype=torch.bool); own[tgt, tgt] = False
+                for i in range(len(qs)):
+                    own[i, len(pos) + i * a.negatives: len(pos) + (i + 1) * a.negatives] = False
+                ign = ign | own
             loss = Fn.cross_entropy(L.masked_fill(ign, -1e4), tgt)
             opt.zero_grad(); loss.backward(); torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); opt.step()
             tot += float(loss.detach()) * len(qs); n += len(qs)

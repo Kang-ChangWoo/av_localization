@@ -1,0 +1,37 @@
+# av_localization_ju / HSSD — 연구 사이클 7 (2026-12-04 00:10 ~ 01:30 KST, 자율 모드, CPU만)
+
+## H5: "scene 내 negative fine-tune의 train scene을 12 → 116으로 늘리면 acoustic localization이 더 오른다"
+- 데이터: 116 train scene 전부. 첫 추출이 p2000000+ 밀집 bank를 제외해 scene당 bank = positive 배열만(평균 ≈ 270개, 총 31,193), 쿼리 61,461개. 사이클 6(12 scene, scene당 ≈ 3,400 negative)과 negative 밀도가 다르다는 혼입을 사전에 기록함.
+- 두 arm(동일 구조·초기값·τ·lr, 6 epoch, 선택은 val 3 scene 전체 프로토콜):
+  - 처치: scene 내 모든 FP pose를 negative로 쓰는 softmax(≤512).
+  - 대조: 쿼리당 무작위 in-scene negative 7개(8-way 상당) — 데이터 규모를 고정한 채 "negative 수" 효과를 분리.
+- 사전 기준(19 scene lite macro R@1m, H4 best 24.9 대비): ≥+3 Go, +1~+3 Pivot, ≤+1 Kill.
+
+## 결과 (epoch 1 체크포인트; arm은 6 epoch까지 계속 실행 중)
+### val 3 scene, 전체 프로토콜 (acoustic 단독 / fused w=0.10 / 원거리 혼동)
+| encoder | acoustic | fused | >5 m |
+|---|---|---|---|
+| 고정 | 28.9 | 73.6 | 42.7% |
+| 사이클 6: 12 scene, 다수 negative (best ep 2) | 36.4 | 74.8 | 38.0% |
+| **116 scene, negative 7개 (대조, ep 1)** | 42.1 | 76.9 | 34.1% |
+| **116 scene, 다수 negative (처치, ep 1)** | **45.2** | **78.8** | **32.3%** |
+쌍둥이 oracle 상한(fused 81.2, acoustic 57.9)까지 fused는 2.4 pt 남았다.
+
+### 19 val scene lite 재판정 (10,208 쿼리, scene-cluster 95% CI)
+| encoder | macro R@1m | Δ vs 고정 [CI] | 개선 scene | >5 m |
+|---|---|---|---|---|
+| 고정 | 21.4 | — | — | 43.7% |
+| 12 scene 다수 negative | 24.9 | +3.5 [+2.1, +4.7] | 17/19 | 41.8% |
+| 116 scene, negative 7개 | 30.8 | **+9.3 [+7.5, +11.1]** | 19/19 | 38.7% |
+| 116 scene, 다수 negative | **34.9** | **+13.4 [+11.3, +15.6]** | 19/19 | 35.7% |
+
+## 판정: **Go** (H4 best 대비 +10.0 ≫ +3; 대조 arm만으로도 +5.9)
+- 분해: scene 12 → 116(negative 7개 고정) ≈ +9.3; 거기에 negative 7 → 수백 ≈ +4.1. 두 요인이 독립적으로 더해진다.
+- 반증된 가설(사이클 6의 8-way 대조 결과와 함께): "원래 레시피가 나쁜 이유는 8-way 자체"가 아니다. 116 scene에서 무작위 in-scene 8-way는 +9.3을 낸다. 사이클 6의 8-way가 망가진 원인은 **mined hard negative(0.5~1 m 근접·같은 pose 60° yaw)** 로 보인다: 근접 hard negative는 bank 전체의 장소 유일성이 아니라 미세 구분에 encoder를 맞춘다. 이것은 가설이며 직접 대조(116 scene + mined hard negative)는 아직 없다.
+- 배운 것: 이 프로젝트의 가장 큰 지렛대는 fusion이 아니라 **acoustic encoder의 학습 데이터 폭(scene 수)과 negative 설계**였다. 고정 encoder 위에서 한 모든 fusion/adapter 실험(사이클 0~3)의 이득은 이 한 번의 fine-tune(fused +5.2) 아래에 있다.
+- 모르는 것: (i) 밀집 negative(scene당 수천)를 더하면 더 오르는가, (ii) epoch을 더 돌리면 과적합 없이 오르는가(6 epoch 진행 중), (iii) test 3 scene fused에서 얼마인가(아직 열지 않음), (iv) 이 encoder 위에서 적응형 fusion gate가 다시 의미를 갖는가(acoustic이 믿을 만해지면 비율 신호가 생길 수 있음).
+
+## 다음 사이클 계획 (CPU)
+- 사이클 7 마무리: 두 arm 6 epoch 완료 → best 체크포인트를 19 lite로 재판정 → **test 3 scene 1회**(acoustic 단독, fused; w는 val 3 scene에서 선택).
+- **H6**: 116 scene + p2000000+ 밀집 bank(scene당 ≤6,000 파일, 추출 진행 중 51/116)를 negative로 추가. 기준(19 lite, many116 best 대비): ≥+2 Go, +0.5~+2 Pivot, ≤+0.5 Kill(negative 밀도 포화).
+- **H7**(H6 뒤): 새 encoder 위에서 고정 w 재선택 vs 쿼리 gate 재시험(사이클 0의 gate 실패가 "acoustic 신뢰도 신호 부재" 때문이었다면 이제 바뀔 수 있음). 기준: val 3 scene fused ≥ +1.5 이고 19 lite와 무관(acoustic 단독 평가이므로) → test 1회.
