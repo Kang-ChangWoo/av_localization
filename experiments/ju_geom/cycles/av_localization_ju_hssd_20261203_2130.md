@@ -39,3 +39,26 @@
 
 ## 사이클 5 (즉시, CPU): 쌍둥이 oracle과 고정 w의 scene 이질성을 12 scene으로 확장
 pilot train 6 scene의 cache와 training-cache 쌍둥이로 같은 oracle을 계산해 val 3 scene과 합쳐 9~12 scene의 scene-level 분포를 얻는다(encoder에는 in-sample인 점을 명시). 목적: +7.6 상한과 scene 이질성 sd의 추정 정밀도를 올려 방향 2의 가치를 더 정확히 재는 것. G/P/K 없음(측정 사이클).
+
+## 사이클 5 결과 (2026-12-03 22:20 KST): 쌍둥이 oracle의 scene 분포, 9 scene
+| split | scene | 시각 단독 | acoustic 가구 → 쌍둥이 | fused 가구 → 쌍둥이 (w=0.10) | 이득 |
+|---|---|---|---|---|---|
+| train | 108736722 | 60.5 | 31.7 → 67.6 | 83.5 → 89.3 | +5.8 |
+| train | 107734449 | 49.3 | 37.5 → 68.9 | 75.7 → 82.7 | +7.0 |
+| train | 108294870 | 50.3 | 32.7 → 57.7 | 76.8 → 79.8 | +3.0 |
+| train | 102816729 | 39.7 | 23.5 → 67.0 | 63.6 → 77.2 | +13.5 |
+| train | 108294537 | 35.4 | 27.3 → 58.2 | 61.1 → 71.2 | +10.0 |
+| train | 104348010 | 44.3 | 22.8 → 54.0 | 67.8 → 80.0 | +12.2 |
+| val | 102344457 | | | 73.2 → 78.3 | +5.1 |
+| val | 105515448 | | | 60.0 → 76.2 | +16.2 |
+| val | 108736737 | | | 83.5 → 87.1 | +3.5 |
+- 9 scene 이득: **평균 +8.5, sd 4.7, 범위 +3.0 ~ +16.2** (train 6 scene은 encoder에 in-sample).
+- 시각 단독이 약한 scene일수록 이득이 크다: train 6 scene에서 corr(시각 단독, 이득) = **−0.68**. 가구 불변 acoustic의 가치는 "시각이 못 푸는 scene"에 집중되며, 그런 scene이 test에 몇 개 들어가느냐가 결과를 좌우한다 → 평가 확장 필요성을 다시 뒷받침.
+- 쌍둥이 acoustic 단독은 in-sample train에서도 54~69에 그친다(encoder 고유 유일성 한계는 과적합 문제가 아님).
+
+## 사이클 6 계획 (CPU, 즉시): H4 "scene 내 다수 negative로 encoder를 재학습하면 원거리 혼동이 줄어든다"
+- 병목: 표현의 장소 유일성(사이클 4-B). 상한: val acoustic 단독 28.9 → 57.9(쌍둥이), fused +7.6.
+- 가장 단순한 기준선: 원래 encoder를 원래 레시피(8-way InfoNCE)로 같은 데이터·초기값에서 fine-tune(대조군).
+- 처치: 같은 데이터(12 train scene의 training cache, 40,642 FP + 6,387 Observed 배열)에서 각 scene의 **모든 FP pose를 negative로 쓰는 scene 내 softmax**(배치당 최대 512)로 fine-tune. 동일 구조·초기값·τ·epoch.
+- 선택: val 3 scene 밀집 bank의 acoustic 단독 R@1m(2 epoch마다). 보고: acoustic 단독, fused(w=0.10), 원거리 혼동(>5 m) 비율.
+- **Go / Pivot / Kill**: val acoustic 단독 ≥ 36 (쌍둥이 격차의 1/4 회수) 이고 8-way 대조군보다 ≥ +3 → Go(35 scene 밀집 bank·GPU로 확장); 31 ~ 36 → Pivot(negative 설계보다 데이터 규모가 제한이라 판단, 밀집 bank feature 추출 비용 산정); < 31 또는 대조군과 동일 → Kill(학습 신호 설계는 병목이 아님; 입력 표현·마이크 배열 수준의 변화 또는 과제 재정의로 전환).
