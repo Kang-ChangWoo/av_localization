@@ -141,7 +141,8 @@ def main():
         "atol": TOLERANCE, "checkpoint_sha256": digest, "max_abs_error": metrics,
     })
     if not passed:
-        raise SystemExit("STOP: UnLoc location or scale exceeded the pilot tolerance")
+        print("STOP: UnLoc location or scale exceeded the pilot tolerance", flush=True)
+        raise SystemExit(3)
     if args.pilot_only:
         return
     for scene in scenes:

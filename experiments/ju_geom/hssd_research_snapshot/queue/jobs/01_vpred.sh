@@ -8,7 +8,14 @@ set -euo pipefail
 py=/opt/conda/envs/shared_audio/bin/python
 out=outputs/hssd_research
 test -n "${CUDA_VISIBLE_DEVICES:-}"
-/opt/conda/envs/unloc/bin/python -u hssd_research/unloc_depth_infer.py
+/opt/conda/envs/unloc/bin/python -u hssd_research/unloc_depth_infer.py || {
+    status=$?
+    # A measured pilot mismatch completes Q1 with a preregistered Stop.
+    if [[ $status == 3 ]]; then
+        exit 0
+    fi
+    exit "$status"
+}
 "$py" -u hssd_research/lite_vision_gt.py --pred-dir "$out/vision_pred/val"
 "$py" -u hssd_research/lite_fused_eval.py --vision vpred --tag _vpred --ckpts colleague=colleague \
     "control_s0_ep4=$out/colleague_ft/control_s0/ep4.pt" "twin_s0_ep4=$out/colleague_ft/twin_s0/ep4.pt"
