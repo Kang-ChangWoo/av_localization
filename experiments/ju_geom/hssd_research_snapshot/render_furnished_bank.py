@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plan cycle 18. Use --execute only after Changwoo approves CPU rendering."""
+"""Plan or execute the furnished-bank render for a fixed pilot validation scene."""
 from __future__ import annotations
 
 import argparse
@@ -12,24 +12,48 @@ import shlex
 import shutil
 import subprocess
 import sys
+from dataclasses import dataclass
 
 import numpy as np
 
 from common import JU, OUT, ROOT, V1
 
 SCENE = "108736737_177263406"
-LITE = OUT / "lite_val" / f"{SCENE}.npz"
-DEST = OUT / "furnished_bank" / SCENE
+PILOT_CELLS = {"102344457": 4017, "105515448_173104512": 6385, SCENE: 3961}
 TOOLS = ROOT / "RIR/tools/positive_pairs_v1"
 SOURCE = ROOT / "source/hssd-hab"
 SPLITS = ROOT / "manifests/scene_splits_v1.json"
-OBS_SCHEDULE = ROOT / "RIR/manifests/positive_pairs_v1/schedules/val" / f"{SCENE}.json"
-BANK_SCHEDULE = V1 / "candidate_schedules/val" / f"{SCENE}.json"
-REGISTRY = ROOT / "RIR/Geometry" / SCENE / "furnished.scene_dataset_config.json"
 SCHEDULE_NAME = "schedule.json"
 WORKERS, CHUNK, THREADS = 8, 64, 2
 RUNTIME = Path("/root/local1/changwoo/web2echo/ops/standby_n1/envhome/miniconda3/envs/ss_v2/bin/python")
 LIBSTDCXX = Path("/usr/lib/x86_64-linux-gnu/libstdc++.so.6")
+
+
+@dataclass(frozen=True)
+class ScenePaths:
+    lite: Path
+    dest: Path
+    observed: Path
+    bank: Path
+    registry: Path
+
+
+def scene_paths(scene):
+    if scene not in PILOT_CELLS:
+        raise ValueError(f"Expected a pilot validation scene, got {scene}")
+    return ScenePaths(
+        OUT / "lite_val" / f"{scene}.npz",
+        OUT / "furnished_bank" / scene,
+        ROOT / "RIR/manifests/positive_pairs_v1/schedules/val" / f"{scene}.json",
+        V1 / "candidate_schedules/val" / f"{scene}.json",
+        ROOT / "RIR/Geometry" / scene / "furnished.scene_dataset_config.json",
+    )
+
+
+_DEFAULT = scene_paths(SCENE)
+LITE, DEST, OBS_SCHEDULE, BANK_SCHEDULE, REGISTRY = (
+    _DEFAULT.lite, _DEFAULT.dest, _DEFAULT.observed, _DEFAULT.bank, _DEFAULT.registry,
+)
 
 
 def sha(path):
@@ -44,8 +68,8 @@ def read_json(path):
     return json.loads(path.read_text())
 
 
-def record_path(root, pose_id):
-    return root / "RIR/Observed/val" / SCENE / "records" / f"p{pose_id:05d}" / "base_acoustic_yaw_000.npy"
+def record_path(root, pose_id, scene=SCENE):
+    return root / "RIR/Observed/val" / scene / "records" / f"p{pose_id:05d}" / "base_acoustic_yaw_000.npy"
 
 
 def absolute_registry(path):
@@ -59,12 +83,13 @@ def absolute_registry(path):
     return registry
 
 
-def plan():
-    if not DEST.resolve().is_relative_to(OUT.resolve()) or DEST.resolve().is_relative_to(ROOT.resolve()):
-        raise ValueError(f"Unsafe furnished-bank destination: {DEST}")
-    observed, bank = read_json(OBS_SCHEDULE), read_json(BANK_SCHEDULE)
-    if SCENE not in read_json(SPLITS)["val"]:
-        raise ValueError("Expected the fixed pilot validation scene")
+def plan(scene=SCENE):
+    paths = scene_paths(scene)
+    if not paths.dest.resolve().is_relative_to(OUT.resolve()) or paths.dest.resolve().is_relative_to(ROOT.resolve()):
+        raise ValueError(f"Unsafe furnished-bank destination: {paths.dest}")
+    observed, bank = read_json(paths.observed), read_json(paths.bank)
+    if scene not in read_json(SPLITS)["val"] or observed["scene_id"] != scene or observed["split"] != "val":
+        raise ValueError("Expected the requested pilot validation scene")
     for key in ("scene_id", "split", "split_sha256", "scene_path", "scene_sha256", "acoustics", "microphone_angles_rad"):
         if observed[key] != bank[key]:
             raise ValueError(f"Observed and bank schedules differ on {key}")
@@ -77,11 +102,11 @@ def plan():
     metadata = read_json(example.with_suffix(".json"))
     if (metadata["geometry_kind"] != "furnished_native_scene"
             or metadata["geometry_sha256"] != observed["scene_sha256"]
-            or metadata["schedule_sha256"] != sha(OBS_SCHEDULE)
+            or metadata["schedule_sha256"] != sha(paths.observed)
             or metadata["acoustics"] != observed["acoustics"] or metadata["acoustic_threads"] != THREADS):
         raise ValueError("Observed receipt disagrees with the furnished source or recipe")
 
-    resolved_registry = absolute_registry(REGISTRY)
+    resolved_registry = absolute_registry(paths.registry)
     if resolved_registry["scene_instances"]["paths"][".json"] != [str(geometry.resolve())]:
         raise ValueError("Furnished registry points to a different scene instance")
     stage_cfg, = map(Path, resolved_registry["stages"]["paths"][".json"])
@@ -95,10 +120,10 @@ def plan():
 
     positions = bank["positions"]
     centres = np.asarray([p["centre_xyz_m"] for p in positions], dtype=np.float32)
-    with np.load(LITE) as lite:
+    with np.load(paths.lite) as lite:
         if not np.array_equal(lite["xyz"], centres):
             raise ValueError("Pilot positions do not match the lite grid and order")
-    if len(positions) != 3961 or len({p["pose_id"] for p in positions}) != len(positions):
+    if len(positions) != PILOT_CELLS[scene] or len({p["pose_id"] for p in positions}) != len(positions):
         raise ValueError("Unexpected pilot cell count or duplicate pose IDs")
     if any(0 not in p["base_headings"] for p in positions):
         raise ValueError("A pilot cell lacks heading 000")
@@ -108,10 +133,11 @@ def plan():
         "acoustics", "microphone_angles_rad", "heading_contract", "centre_contract",
     )}
     schedule.update(
-        version="cycle18_furnished_bank_v1", positions=[dict(p, base_headings=[0]) for p in positions],
+        version=f"cycle{18 if scene == SCENE else 19}_furnished_bank_v1",
+        positions=[dict(p, base_headings=[0]) for p in positions],
         position_count=len(positions), physical_records_per_role=len(positions), query_count=0,
-        bank_source_sha256=sha(BANK_SCHEDULE), observed_schedule_sha256=sha(OBS_SCHEDULE),
-        observed_registry_sha256=sha(REGISTRY), stage_mesh=str(mesh),
+        bank_source_sha256=sha(paths.bank), observed_schedule_sha256=sha(paths.observed),
+        observed_registry_sha256=sha(paths.registry), stage_mesh=str(mesh),
     )
     return schedule, geometry.resolve(), resolved_registry, example
 
@@ -134,24 +160,26 @@ def render(schedule, registry, workers):
     from hssd_positive_pairs import furnished_registry, immutable_json
     from hssd_rir_supervisor import supervise_tasks
 
-    DEST.mkdir(parents=True, exist_ok=True)
-    with (DEST / "render.lock").open("a") as lock:
+    scene = schedule["scene_id"]
+    dest = scene_paths(scene).dest
+    dest.mkdir(parents=True, exist_ok=True)
+    with (dest / "render.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        immutable_json(DEST / SCHEDULE_NAME, schedule)
-        copy = DEST / "manifests/scene_splits_v1.json"
+        immutable_json(dest / SCHEDULE_NAME, schedule)
+        copy = dest / "manifests/scene_splits_v1.json"
         copy.parent.mkdir(parents=True, exist_ok=True)
         if not copy.exists():
             shutil.copyfile(SPLITS, copy)
         if sha(copy) != schedule["split_sha256"]:
             raise ValueError("Private split-manifest copy does not match the schedule")
-        local_registry, _ = furnished_registry(DEST, SOURCE.resolve(), SCENE)
+        local_registry, _ = furnished_registry(dest, SOURCE.resolve(), scene)
         if absolute_registry(local_registry) != registry:
             raise ValueError("Private furnished registry differs from the Observed registry")
         poses = [p["pose_id"] for p in schedule["positions"]]
-        entry = {"scene_id": SCENE, "split": "val", "schedule_path": SCHEDULE_NAME}
-        tasks = [(str(DEST), str(SOURCE.resolve()), str(TOOLS.resolve()), entry, "Observed",
+        entry = {"scene_id": scene, "split": "val", "schedule_path": SCHEDULE_NAME}
+        tasks = [(str(dest), str(SOURCE.resolve()), str(TOOLS.resolve()), entry, "Observed",
                   poses[i:i + CHUNK], THREADS) for i in range(0, len(poses), CHUNK)]
-        supervise_tasks(tasks, DEST / "run", workers, expected_records=len(poses))
+        supervise_tasks(tasks, dest / "run", workers, expected_records=len(poses))
 
 
 def main():
@@ -160,6 +188,7 @@ def main():
     mode.add_argument("--dry-run", action="store_true", help="Verify paths and print the launch plan (default).")
     mode.add_argument("--execute", action="store_true", help="Start the approved CPU render.")
     parser.add_argument("--workers", default=WORKERS, type=int)
+    parser.add_argument("--scene", choices=PILOT_CELLS, default=SCENE)
     args = parser.parse_args()
     if not 1 <= args.workers <= 38 or args.workers * THREADS > len(os.sched_getaffinity(0)):
         parser.error("Require 1–38 workers and two available CPU slots per worker.")
@@ -173,7 +202,8 @@ def main():
     if args.execute and Path(sys.executable).resolve() != RUNTIME.resolve():
         os.execve(str(RUNTIME), [str(RUNTIME), "-u", str(Path(__file__).resolve()), *sys.argv[1:]], settings)
 
-    schedule, geometry, registry, example = plan()
+    paths = scene_paths(args.scene)
+    schedule, geometry, registry, example = plan(args.scene)
     probe = subprocess.run(
         [str(RUNTIME), "-c", "import numpy, PIL, habitat_sim; "
          "assert hasattr(habitat_sim, 'AudioSensorSpec'); print(habitat_sim.__version__)"],
@@ -183,15 +213,16 @@ def main():
         os.environ.update(settings)
         render(schedule, registry, args.workers)
         return
-    print(f"DRY RUN | scene={SCENE} | cells={schedule['position_count']} | physical heading=000")
+    print(f"DRY RUN | scene={args.scene} | cells={schedule['position_count']} | physical heading=000")
     print(f"Workers={args.workers} | acoustic threads/worker={THREADS} | chunk={CHUNK} | CPU only")
     print(f"Observed scene={geometry}")
     print(f"Observed SHA-256={schedule['scene_sha256']} | receipt={example.with_suffix('.json')}")
-    print(f"Registry={REGISTRY.resolve()} | mesh={schedule['stage_mesh']}")
-    print(f"Output={DEST} | first RIR={record_path(DEST, schedule['positions'][0]['pose_id'])}")
+    print(f"Registry={paths.registry.resolve()} | mesh={schedule['stage_mesh']}")
+    print(f"Output={paths.dest} | first RIR={record_path(paths.dest, schedule['positions'][0]['pose_id'], args.scene)}")
     print(f"Runtime={RUNTIME} | Habitat-Sim={probe.stdout.strip()} | AudioSensorSpec verified")
     print(f"Production supervisor={(TOOLS / 'hssd_rir_supervisor.py').resolve()}")
-    command = [sys.executable, str(Path(__file__).relative_to(JU)), "--execute", "--workers", str(args.workers)]
+    command = [sys.executable, str(Path(__file__).relative_to(JU)), "--execute", "--workers", str(args.workers),
+               "--scene", args.scene]
     print("After approval from the project directory: " + shlex.join(command))
 
 
