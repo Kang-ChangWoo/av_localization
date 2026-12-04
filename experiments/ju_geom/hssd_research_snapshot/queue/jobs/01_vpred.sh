@@ -19,3 +19,5 @@ test -n "${CUDA_VISIBLE_DEVICES:-}"
 "$py" -u hssd_research/lite_vision_gt.py --pred-dir "$out/vision_pred/val"
 "$py" -u hssd_research/lite_fused_eval.py --vision vpred --tag _vpred --ckpts colleague=colleague \
     "control_s0_ep4=$out/colleague_ft/control_s0/ep4.pt" "twin_s0_ep4=$out/colleague_ft/twin_s0/ep4.pt"
+"$py" -u hssd_research/pairwise_lite.py \
+    "$out/lite_fused_perscene/twin_s0_ep4_vpred.npz" "$out/lite_fused_perscene/control_s0_ep4_vpred.npz"
