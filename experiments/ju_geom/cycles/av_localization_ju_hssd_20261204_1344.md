@@ -1,4 +1,4 @@
-WIN: 2 | Q3 4-seed acoustic 40.75% vs 동료 38.6%, Go (mean parity) | src: av_localization/experiments/ju_geom/results/lite_eval_seeds23.json
+WIN: 1 | Q3 4-seed lite acoustic 40.4–41.2% (mean 40.75, SD 0.40) vs 동료 38.6 — seed-robust slight edge on acoustic-only; test fused parity → 등급 1 | src: av_localization/experiments/ju_geom/results/lite_eval_seeds23.json
 # Q3 · 12→116-scene encoder parity
 
 Cycle 7의 자체 116-scene 학습 레시피를 seed 2·3, 6 epoch로 실행하고 val-3 acoustic R@1m으로 best epoch를 선택한다. 기존 seed 0 ep5 및 seed 1 best와 함께 val lite-19 acoustic R@1m scene macro 평균·표본 SD·범위를 기록한다. 기준은 동료의 38.6%다.
@@ -20,4 +20,4 @@ Cycle 7의 자체 116-scene 학습 레시피를 seed 2·3, 6 epoch로 실행하�
 - 배운 점은 4개 seed 평균 **40.75%**, 표본 SD **0.40 pt**, 범위 **40.39–41.19%**라는 점이다. 동료 기준 38.6% 대비 평균 **+2.15 pt**다.
 - 반증한 것은 이 고정 lite acoustic protocol에서 자체 encoder의 평균 parity가 한 seed에 의존한다는 해석이다.
 - 남은 불확실성은 fused 및 test 성능이다. 이번 판정은 val acoustic 한정이다.
-- 투자 판정은 **Go (mean parity)**다. 네 seed의 주지표 평균 차이가 seed SD보다 크고 사전등록 bar를 통과했다.
+- 투자 판정은 사전등록한 평균 parity 확인이다. 이번 사전등록은 보조 지표인 lite-19 acoustic의 seed-spread/parity를 확인해 주지표 개선 기준 ②를 충족하지 않았고, 기존 test fused R@1m은 동료 대비 −1.1 pt [−3.0, +0.8]로 동등했으며(`results/test_eval_from_emb_colleague_vs_mine.json`), Cycle 7의 같은 acoustic 경향도 WIN 1로 기록했다.

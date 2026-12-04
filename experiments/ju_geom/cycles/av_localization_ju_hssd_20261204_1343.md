@@ -1,4 +1,4 @@
-WIN: 1 | Q2 twin term 5-seed +1.04 pt, 부가 항 Go (auxiliary only) | src: av_localization/experiments/ju_geom/results/cycle13_seeds34_pairs.json
+WIN: 1 | Q2 twin term 5-seed +1.04 pt, 사전등록 바(+4.5) 미달; 부가 항으로만 유효 | src: av_localization/experiments/ju_geom/results/cycle13_seeds34_pairs.json
 # Q2 · Cycle 13 twin term 5-seed 재현
 
 동료의 116-scene encoder 초기값에서 동일 배치와 6 epoch를 사용해 seed 3·4의 twin term과 contrast-only control을 짝지어 학습한다. 기존 seed 0 ep4 및 seed 1·2 ep6과 함께 val lite-19에서 Δacoustic R@1m을 집계한다. 같은 scene의 seed 평균을 낸 후 scene bootstrap 95% CI를 구한다.
@@ -20,4 +20,4 @@ WIN: 1 | Q2 twin term 5-seed +1.04 pt, 부가 항 Go (auxiliary only) | src: av_
 - 배운 점은 5개 seed 평균 **+1.04 pt**, 표본 SD **0.17 pt**, 양수 **5/5**, seed 평균의 paired scene CI **[+0.66, +1.43] pt**라는 점이다.
 - 반증한 범위는 이 결과를 원래 +4.5 pt 바를 통과한 주효과로 보는 해석이다. 표의 seed 0은 ep4, 나머지는 ep6이다.
 - 남은 불확실성은 fused와 다른 split으로의 전이다.
-- 투자 판정은 **Go (auxiliary only)**다. 기준을 바꾸지 않고 부가 항으로 기록한다. Test는 승인하지 않는다.
+- 투자 판정은 원래 +4.5 pt 바 미달이다. 재현 결과는 부가 항의 근거로만 기록한다. Test는 승인하지 않는다.

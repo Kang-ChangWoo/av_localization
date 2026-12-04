@@ -128,13 +128,14 @@ def close_q2():
     result, judge = OUT / "cycle13_seeds34_pairs.json", OUT / "lite_fused_eval_cycle13_seeds34.json"
     summary, deltas, decision, table = paired_cycle("q2", result, judge)
     grade = int(decision.startswith("Go"))
+    verdict = "사전등록 바(+4.5) 미달; 부가 항으로만 유효" if grade else "재현 기준 미달"
     body = f"""{table}
 
 - 배운 점은 5개 seed 평균 **{signed(deltas.mean())} pt**, 표본 SD **{100 * deltas.std(ddof=1):.2f} pt**, 양수 **{sum(deltas > 0)}/5**, seed 평균의 paired scene CI **{interval(summary['scene_ci_on_seed_average'])} pt**라는 점이다.
 - 반증한 범위는 이 결과를 원래 +4.5 pt 바를 통과한 주효과로 보는 해석이다. 표의 seed 0은 ep4, 나머지는 ep6이다.
 - 남은 불확실성은 fused와 다른 split으로의 전이다.
-- 투자 판정은 **{decision}**다. 기준을 바꾸지 않고 부가 항으로 기록한다. Test는 승인하지 않는다."""
-    close_report("q2", grade, f"Q2 twin term 5-seed {signed(deltas.mean())} pt, 부가 항 {decision}",
+- 투자 판정은 원래 +4.5 pt 바 미달이다. 재현 결과는 부가 항의 근거로만 기록한다. Test는 승인하지 않는다."""
+    close_report("q2", grade, f"Q2 twin term 5-seed {signed(deltas.mean())} pt, {verdict}",
                  body, [(result, result.name), (judge, judge.name)])
 
 
@@ -150,7 +151,7 @@ def close_q3():
                                [data["parity"][key] for key in ("mean", "sample_std", "minimum", "maximum")])
     decision = "Go (mean parity)" if mean >= baseline else "Pivot (seed-sensitive)" if values.max() >= baseline else "Stop"
     assert data["parity"]["decision"] == decision
-    grade = 2 if decision.startswith("Go") and mean - baseline > sd else int(decision.startswith("Go"))
+    grade = int(decision.startswith("Go"))
     epochs = [read_json(OUT / f"encoder_runs/scaled116_s{seed}/history.json")["best_epoch"] for seed in range(4)]
     assert epochs[0] == 5
     table = "\n".join(["| Seed | Val-3 selected epoch | Lite-19 acoustic macro % | vs 38.6 pt |", "|---|---:|---:|---:|",
@@ -161,8 +162,13 @@ def close_q3():
 - 배운 점은 4개 seed 평균 **{100 * mean:.2f}%**, 표본 SD **{100 * sd:.2f} pt**, 범위 **{100 * values.min():.2f}–{100 * values.max():.2f}%**라는 점이다. 동료 기준 38.6% 대비 평균 **{signed(mean - baseline)} pt**다.
 - 반증한 것은 이 고정 lite acoustic protocol에서 자체 encoder의 평균 parity가 한 seed에 의존한다는 해석이다.
 - 남은 불확실성은 fused 및 test 성능이다. 이번 판정은 val acoustic 한정이다.
-- 투자 판정은 **{decision}**다. 네 seed의 주지표 평균 차이가 seed SD보다 크고 사전등록 bar를 통과했다."""
-    close_report("q3", grade, f"Q3 4-seed acoustic {100 * mean:.2f}% vs 동료 38.6%, {decision}", body, [(result, result.name)])
+- 투자 판정은 사전등록한 평균 parity 확인이다. 이번 사전등록은 보조 지표인 lite-19 acoustic의 seed-spread/parity를 확인해 주지표 개선 기준 ②를 충족하지 않았고, 기존 test fused R@1m은 동료 대비 −1.1 pt [−3.0, +0.8]로 동등했으며(`results/test_eval_from_emb_colleague_vs_mine.json`), Cycle 7의 같은 acoustic 경향도 WIN 1로 기록했다."""
+    headline = (
+        f"Q3 4-seed lite acoustic {100 * values.min():.1f}–{100 * values.max():.1f}% "
+        f"(mean {100 * mean:.2f}, SD {100 * sd:.2f}) vs 동료 {100 * baseline:.1f} — "
+        "seed-robust slight edge on acoustic-only; test fused parity → 등급 1"
+    )
+    close_report("q3", grade, headline, body, [(result, result.name)])
 
 
 def close_q4():
