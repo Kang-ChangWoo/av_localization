@@ -57,3 +57,13 @@
 | **H6**: + 밀집 negative(scene당 ≤2,000 추가, step당 512 표본), best ep 2 | 50.5 / 78.9 | 39.5 | +18.1 |
 - H6 vs many116 best: lite macro **−1.0** → 사전 기준(≥+2 Go / +0.5~+2 Pivot / ≤+0.5 Kill)으로 **Kill(잠정; H6 epoch 3~6 진행 중, best가 바뀌면 갱신)**. step당 negative 수가 512로 같아서 pool만 커진 효과는 없다는 해석. 더 큰 step당 bank(≥2,048)는 CPU 비용 4배라 보류.
 - **H7**: 새 encoder(ep 2 embedding) 위에서 고정 w(val 선택 0.10) test fused **68.1**(고정 encoder 63.1 대비 +5.0). 쿼리 gate 3 seed 67.8 / 68.1 / 68.0(평균 −0.1), 후보 gate 첫 seed 68.1(0.0) → acoustic이 좋아져도 적응형 비율은 이득 없음(사이클 0 결론 유지).
+
+## 사이클 7 마감: test 1회 (2026-12-04 04:55 KST; 3 test scene, 1,472 쿼리, 전체 프로토콜, w는 각 encoder의 val 3 scene에서 선택)
+| encoder | val w | test fused R@1m | test acoustic 단독 | 원거리 혼동 | scene별 fused (104862417 / 104862687 / 105515301) |
+|---|---|---|---|---|---|
+| 고정 encoder (사이클 0 헤드라인) | 0.10 | 63.1 | 24.5 | 47.1% | 55.4 / 75.4 / 59.0 |
+| **116 scene, 다수 negative, best ep 5** | 0.05 | **69.4 (+6.2 [+4.2, +8.3])** | **43.1 (+18.6 [+16.0, +21.3])** | **31.3%** | 63.6 / 79.5 / 65.3 |
+| 116 scene, negative 7개, best ep 3 | (평가 중) | | | | |
+- fused는 w=0.10이면 70.0이지만 val 선택 규칙(0.05)을 따른 69.4를 공식 수치로 둔다. 3 scene 모두 개선(+8.2 / +4.1 / +6.3).
+- 참고: 사이클 0에서 고정 encoder 위의 모든 fusion·adapter 모듈은 test +1.3~+2.2(3 scene 검출 한계 아래)였다. encoder 쪽 한 번의 fine-tune이 fused +6.2(CI가 0을 명확히 배제), acoustic 단독 +18.6을 낸다.
+- H7 최종: 새 encoder 위 쿼리 gate 평균 −0.1, 후보 gate 평균 −0.2(3 seed) → **Kill**. "acoustic이 믿을 만해지면 적응형 비율이 의미를 갖는다"는 가설도 반증됨. 적응형 fusion은 이 과제에서 어느 encoder 위에서도 고정 비율을 넘지 못했다.
