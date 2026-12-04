@@ -1,0 +1,73 @@
+# HSSD 오디오-비전 융합 자율 연구: 2026-12-04 저녁 종합 보고 (창우님께)
+
+작성: Claude(av_localization_ju 세션). 기준 코드: `/root/storage/implementation/shared_audio/av_localization_ju`, 보고서: `/root/research_guide/cycles/av_localization_ju_hssd_*.md`, 저장소: `av_localization/experiments/ju_geom` (브랜치 `ju/geom-acoustic`).
+
+## 0. 한 줄 요약
+(작성 시각 2026-12-04 07:40 서버 시각; 사이클 1~9 종합. H6 epoch 5~6과 seed-1 epoch 4는 참고용으로 완주 중이며 결론을 바꾸지 않는다.)
+"고정 비율 융합을 adaptive하게 만들자"는 가설은 **9개 사이클, 3종류의 encoder 위에서 모두 기각**되었고, 성능을 움직인 유일한 요인은 **acoustic encoder가 본 scene 수**(12→116)였다. 그리고 그 효과는 **동료가 이미 학습해 둔 encoder에 들어 있다**(test fused 63.1→70.4). 내 fine-tune은 그것과 동등(−1.1 [−3.0,+0.8])이다.
+
+## 1. 배운 것 (learned)
+| 번호 | 사실 | 근거 |
+|---|---|---|
+| L1 | 파일럿 헤드라인 63.1은 약한 12 scene encoder 기준. 동료 116 scene encoder를 그대로 꽂으면 같은 고정 w 융합으로 **70.4** | test 1회, n=1472, Δ+7.3 [+5.4,+9.3] |
+| L2 | acoustic 단독 24.5→40.9/43.1, 5 m 초과 "먼 혼동" 47%→31~33%. 융합 이득의 원천은 acoustic의 **장소 유일성**(먼 혼동 감소) | 세 encoder test 표 |
+| L3 | adaptive 융합(query gate, candidate gate, FiLM 양방향, 가시영역 RIR 조건, 비선형 결합 규칙 6종)은 encoder가 약하든 강하든 고정 w와 같거나 나쁨 | 사이클 2~5, H7(−0.7~0.0), H8 |
+| L4 | 상한(query별 신의 w)은 +14~16 pt로 크지만 **방향을 특징으로 예측 못 함**(57% vs 다수결 58%) → 닿을 수 없는 상한 | diagnose, headroom 재측정 |
+| L5 | vision ray 재가중: 고정 encoder 위 +1.5~2.7 → 동료 encoder 위 +0.4(평균, 캐시 vision 기준 ≤0). acoustic이 강해지면 vision 재가중 여지도 사라짐 | stage3 recrays, H9 |
+| L6 | 3 test scene은 Δ<4.5 pt를 판정할 수 없다. 19 val scene lite 판정기를 만들어 이 한계를 보완(최소 검출 Δ≈1.5) | lite_eval, scene-cluster CI |
+| L7 | 학습 검증: FiLM zero-init(gamma·gain 모두 0)은 기울기 0 → 15 epoch 무학습. 이후 모든 학습 모듈에 param_drift 로그 | BUGGY_* 보관 |
+
+## 2. 기각된 가설 (falsified)
+- F1 고정 비율(1:1, 0.1:0.9)이 병목이다 → 기각. 1:1은 −10 pt로 나쁘지만, val에서 고른 고정 w를 어떤 학습·비학습 규칙도 못 넘음.
+- F2 encoder 출력을 상대 모달리티 friendly하게 바꾸는 경량 어댑터(audio LowRank, 투영, 불변 사상) → 기각. 이동이 query마다 달라 사후 사상이 없음.
+- F3 양방향 조건부 임베딩(v2a/a2v FiLM, 가시영역 RIR 조건) → 기각(학습 확인 후에도 0 ± 1).
+- F4 "사이클 7의 +6.2는 새 학습 설계(다수 negative)의 기여" → 기각(Pivot). 동료 encoder와 동등.
+- F5 밀집 negative 추가(H6) → 기각. val 정체 수준(48~50) 불변, 19 scene lite −1.0 [−2.6,+0.6].
+
+## 3. 아직 모르는 것 (unknown)
+- U1 (해소) vision ray 재가중은 70.4 위에서 +0.4 → 실질 0. 더 이상 unknown 아님.
+- U2 (대부분 해소) seed 1은 seed 0을 epoch 1~3에서 ±1 pt 이내로 따라감 → 사이클 7 수치는 seed 요행이 아님. 4 epoch 완주 후 확정.
+- U3 다른 데이터셋(Replica/MP3D) 전이 — 시작 안 함. DESDF 10 m vs GT 20 m 등 규약 불일치는 사용자 결정 필요.
+
+## 4. 계속 투자할까? (invest?)
+- **융합 모듈 자체: 중단 권고.** 세 encoder·9 사이클에서 일관되게 0. 논문 기여로 세우기 어렵다.
+- **acoustic encoder의 장소 유일성(데이터·negative·scene 수): 계속.** 유일하게 숫자를 움직인 축. 다만 동료 레시피와 동등하므로, 다음 지렛대는 (a) scene 수 추가(116→전체 231 FP scene 중 RIR 확보분), (b) 평가 해상도(test scene 확대 — vision 캐시가 없어 acoustic-only lite로만 가능).
+- **평가 인프라: 계속.** 3 scene test로는 어떤 융합 주장도 검증 불가. 19 scene lite는 acoustic-only이므로 vision 점수 캐시를 val 19 scene에 확장하면 fused도 판정 가능해짐(UnLoc test depth 부재 → recover_rays 방식 재사용 가능성 검토 필요).
+
+## 5. 수치 표 (test 1회, w는 val 선택)
+**5a. 세 encoder, 고정 w 융합 (test 1회, n=1472)**
+| encoder | w(val) | fused R@1m | acoustic R@1m | 5 m 초과 오류 | Δfused vs 고정 [CI] |
+|---|---|---|---|---|---|
+| 고정 12 scene (파일럿) | .10 | 63.1 | 24.5 | 47.1 | — |
+| 동료 full_scene_v1, 116 scene | .15 | **70.4** | 40.9 | 33.3 | +7.3 [+5.4,+9.3] |
+| 내 fine-tune 116 scene ep5 | .05 | 69.4 | **43.1** | 31.3 | +6.2 [+4.2,+8.3] |
+| 내 ep5 vs 동료 (paired) | | −1.1 [−3.0,+0.8] | +2.2 [−0.5,+4.9] | | 동등 |
+
+**5b. 융합 쪽 변형 (모두 test 1회, Δ는 같은 encoder의 고정 w 대비)**
+| 변형 | encoder | Δ test R@1m | 판정 |
+|---|---|---|---|
+| 1:1 고정 | 고정 / many116 / 동료 | −11.5 / −10.2 / −5.3 | 비율은 중요하지만 val 선택 고정 w로 충분 |
+| 학습 query/candidate gate (3 seed) | 고정 | −0.5~+0.3 | Kill (사이클 2~5) |
+| 학습 query/candidate gate (3 seed) | many116 | −0.7~0.0 | Kill (H7) |
+| 양방향 FiLM(v2a, a2v), 가시영역 RIR 조건 | 고정 | 0 ± 1 (학습 확인 후) | Kill (사이클 4~5) |
+| audio LowRank 어댑터 / 투영 / 불변 사상 | 고정 | ≤0 | Kill (사이클 3) |
+| 비학습 결합 규칙 6종(min-max, 순위, RRF, top-K, 확률 곱, margin gate) | 고정 / 동료 | 최고 −0.2 / +0.3 [−0.2,+0.7]; 순위·곱은 −3~−21 | Kill (H8) |
+| vision ray 재가중 (3 seed) | 고정 / 동료 | +1.5~2.7 / +0.7,+0.5,−0.1 | Kill (H9) |
+| query별 신의 w (상한) | 고정 / many116 | +15.7 / +14.3 | 방향 예측 불가(57% vs 58%) |
+
+**5c. encoder 학습 (val 3 scene acoustic R@1m, epoch 2~6 정체 구간)**
+| run | 정체 수준 | 19 scene lite macro | 판정 |
+|---|---|---|---|
+| seed 0 (사이클 7) | 48~50.5 | 40.5 (동료 38.6, Δ+1.9 [+0.3,+3.5]) | 동료와 동등 |
+| seed 1 | 47.9 / 48.7 / 50.0 (ep1~3) | — | seed 요행 아님 |
+| H6 밀집 negative | 47.8~50.5 | 39.5 (Δ+0.9 [−0.7,+2.4]) | Kill |
+| 8-way 대조군(neg7) | test fused 67.1 / acoustic 34.8 | — | 다수 negative가 8-way보다 낫다(+2.3 fused, +8.3 acoustic) |
+
+
+## 6. 다음 사이클 후보의 실행 가능성 점검 (2026-12-04 06:00 서버 시각)
+| 후보 | 상태 | 근거 |
+|---|---|---|
+| (a) acoustic 학습 scene 수 확대 | **막힘** | train 116 scene은 전부 사용 중. val 19는 선택용, test는 Observed RIR이 3 scene뿐(FP는 17). 더 넣을 scene이 없다. |
+| (b) 19 val scene에 vision 점수 캐시를 만들어 fused lite 판정 | **GPU 필요** | 파일럿 vision ray는 다른 호스트의 frozen UnLoc 덤프(`/ssd1/...hssd_epoch020_evaluation_20261018/depth`)에서 왔고 이 호스트에는 없음. RGB 19/19, DESDF 19/19는 있음 → Depth-Anything-V2(ViT-L) + UnLoc epoch020을 ~1만 장에 다시 돌려야 함. 현재 8 GPU 모두 50%대 사용 중(2 h 유휴 카드 없음) → 오늘은 불가. |
+| (c) 융합 규칙·gate·어댑터 추가 변형 | **중단 권고** | L3/L4/H7/H8. |
+| (d) H9: vision ray 재가중을 70.4 위에서 재검 | **Kill** | +0.7 / +0.5 / −0.1 (3 seed), 캐시 vision 기준 ≤0 |
