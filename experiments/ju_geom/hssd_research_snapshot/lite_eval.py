@@ -16,15 +16,13 @@ import numpy as np
 import torch
 
 torch.set_num_threads(16)
-JU = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(JU / "code"), str(JU / "hssd_research")]
+from hssd_paths import JU
+sys.path.insert(0, str(JU / "code"))
 from acoustic_branch.data import read
 from acoustic_branch.train import AcousticEncoder
-from acoustic_branch.features import roll_features
 from common import OUT, ROOT, V1
 
 PILOT_VAL = {"102344457", "105515448_173104512", "108736737_177263406"}
-rng = np.random.default_rng(0)
 
 
 def load_encoder(path):
@@ -41,16 +39,19 @@ def embed(model, E, C, bs=512):
 
 
 def evaluate(model, z):
-    E, C, xyz, valid = z["energy"], z["coherence"], z["xyz"], z["valid"]
+    valid, q_valid = z["valid"], z["q_valid"]
+    if not valid.any() or not q_valid.any():
+        raise ValueError("Lite evaluation requires valid bank cells and valid queries")
+    E, C, xyz = z["energy"][valid], z["coherence"][valid], z["xyz"][valid]
     bank = []
     for roll in range(6):                                   # heading = roll * 60 deg relative to base 000
         Er = np.roll(E, roll, axis=1); Cr = np.roll(C, roll, axis=2)
         bank.append(embed(model, Er, Cr))
     bank = np.stack(bank, 1)                                 # (cells, 6, 128)
-    q = embed(model, z["q_energy"], z["q_coherence"])
-    S = np.einsum("chd,nd->nch", bank, q); S[:, ~valid] = -np.inf
+    q = embed(model, z["q_energy"][q_valid], z["q_coherence"][q_valid])
+    S = np.einsum("chd,nd->nch", bank, q)
     best = S.reshape(len(q), -1).argmax(1) // 6
-    gt = z["q_xyz"][:, [0, 2]]; err = np.linalg.norm(xyz[best][:, [0, 2]] - gt, axis=1)
+    gt = z["q_xyz"][q_valid][:, [0, 2]]; err = np.linalg.norm(xyz[best][:, [0, 2]] - gt, axis=1)
     d = np.linalg.norm(xyz[None, :, [0, 2]] - gt[:, None], axis=2); g = d.argmin(1)
     sxy = S.max(2); rank = (sxy > sxy[np.arange(len(q)), g][:, None]).sum(1) + 1
     return err, rank
@@ -76,6 +77,7 @@ def main():
                              median_rank=float(np.median(rank)), cells=int(z["valid"].sum()))
         print(s, {n: round(100 * per[n][s]["R1"], 1) for n in encs}, flush=True)
     ref = list(encs)[0]; scenes = sorted(per[ref]); res = dict(per_scene=per, summary={})
+    rng = np.random.default_rng(0)
     for n in encs:
         e_all = np.concatenate([errs[n][s] for s in scenes]); pil = np.concatenate([errs[n][s] for s in scenes if s in PILOT_VAL])
         d_scene = np.array([per[n][s]["R1"] - per[ref][s]["R1"] for s in scenes])

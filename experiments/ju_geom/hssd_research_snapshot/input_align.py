@@ -13,19 +13,18 @@ Pre-registered rule in cycle-12 report: Go if >= +4.5 pt acoustic R@1m and 3/3 s
 from __future__ import annotations
 
 import argparse, json, sys, time
-from pathlib import Path
 
 import numpy as np
 import torch
 import torch.nn as nn
 
 torch.set_num_threads(16); torch.manual_seed(0)
-JU = Path(__file__).resolve().parents[1]
+from hssd_paths import JU
 ROOT = JU / "workspace" / "hssd_root"
 SNAP = ROOT / "AcousticContrastive/tools/full_dense_val/ccc4a5b23d16a997"
-sys.path.insert(0, str(SNAP)); sys.path.insert(1, str(JU / "hssd_research")); sys.path.insert(2, str(JU / "code"))
+sys.path[:0] = [str(SNAP), str(JU / "code")]
 from acoustic_branch.evaluation import standardized
-from common import OUT, V1, load_scene, paired_ci
+from common import OUT, V1, load_scene, paired_ci, query_pose_indices, require_scenes
 from colleague_encoder_eval import load_model
 
 FEAT = OUT / "twin_pairs_feat"
@@ -36,7 +35,11 @@ def load_split(split, scenes=None):
     for f in sorted((FEAT / split).glob("*.npz")):
         if scenes and f.stem not in scenes:
             continue
-        d = np.load(f); out[f.stem] = {k: d[k] for k in d.files}
+        require_scenes("val" if split == "val" else "train", [f.stem])
+        with np.load(f) as d:
+            out[f.stem] = {k: d[k] for k in d.files}
+    if not out:
+        raise ValueError(f"No feature cache for {split}")
     return out
 
 
@@ -66,8 +69,10 @@ def val_eval(model, val, fn, which="o"):
     for s, d in val.items():
         sc = load_scene(V1 / "score_cache" / "val" / s); cand = np.load(OUT / "emb_colleague" / "val" / f"{s}_cand.npy")
         E, N = fn(d[f"E_{which}"], d[f"N_{which}"]); emb = encode(model, E, d[f"C_{which}"], N)
-        for i in range(len(emb)):
-            dist = np.linalg.norm(sc["xy"] - sc["truth"][i][:2], axis=1); za = standardized(np.einsum("cyd,d->cy", cand, emb[i]))
+        indices = query_pose_indices(sc["truth"], d["xyz"], d["yaw"])
+        for query, i in zip(emb, indices, strict=True):
+            dist = np.linalg.norm(sc["xy"] - sc["truth"][i][:2], axis=1)
+            za = standardized(np.einsum("cyd,d->cy", cand, query))
             ok.append(dist[int(za.argmax()) // 36] <= 1); scn.append(s)
     return np.array(ok), np.array(scn)
 
@@ -110,7 +115,7 @@ def train_map(model, tr, epochs, emb_loss, shuffle, lr=1e-3):
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__); p.add_argument("--train-split", default="train"); p.add_argument("--epochs", type=int, default=30); p.add_argument("--tag", default="")
+    p = argparse.ArgumentParser(description=__doc__); p.add_argument("--train-split", choices=("train", "train_all"), default="train"); p.add_argument("--epochs", type=int, default=30); p.add_argument("--tag", default="")
     a = p.parse_args(); model = load_model()
     for q in model.parameters(): q.requires_grad_(False)
     tr, val = load_split(a.train_split), load_split("val"); print("train scenes", len(tr), "pairs", sum(len(d["E_o"]) for d in tr.values()), "val scenes", len(val), flush=True)

@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
 
 import numpy as np
 
 from common import OUT, paired_ci
 from finish_hssd_followup import (
-    BOARD, CYCLE_IDS, MIRROR, REPO, TRAILER, close_report, git, interval, signed, write_verified,
+    close_report, interval, signed, write_verified,
 )
 from furnished_bank_eval import TWIN_CKPT, build_features, checked_paths
 from lite_fused_eval import W, get_model, ok_grid, scene_lite_matrices
@@ -148,6 +147,12 @@ def line_metrics(metrics):
             f"{signed(t['delta'])} {interval(t['paired_query_ci95'])}")
 
 
+def win_grade(gate):
+    # The two encoder arms include only one fine-tuning seed. Scene replicates
+    # establish the preregistered Go decision, but cannot satisfy the seed criterion.
+    return int(passed(gate) or gate["reverse_control_negative_on_every_scene"])
+
+
 def report(data):
     gate = gates(data["encoders"])
     go = passed(gate)
@@ -172,7 +177,7 @@ def report(data):
     primary = data["encoders"]["colleague"]
     scene_deltas = np.array([primary["per_scene"][s]["fused"]["delta"] for s in SCENES])
     fused_mean, fused_sd = scene_deltas.mean(), scene_deltas.std(ddof=1)
-    grade = 2 if go and fused_mean > fused_sd else 1
+    grade = win_grade(gate)
     reverse = "모든 scene에서 예상대로 감소했다" if gate["reverse_control_negative_on_every_scene"] else "한 개 이상의 scene/encoder에서 예상 방향을 재현하지 못했다"
     body = "\n".join(table) + f"""
 
@@ -182,67 +187,9 @@ floorplan에서 고정한 fused weight와 macro 결과는 {" / ".join(weights)}�
 - 배운 점은 {summary}이다. 복제 단위는 사전 고정한 세 scene이다.
 - 음성 대조의 twin query 성능은 furnished bank에서 {reverse}.
 - 남은 불확실성은 새로운 test scene, 예측 depth와의 fused 성능, native stage 차이의 기여다. Test-time floorplan에 가구 형상이 필요하므로 검증 oracle로 해석한다.
-- 투자 판정은 **{decision} / WIN {grade}**이다. 주지표 fused의 세 scene 평균은 {signed(fused_mean)} pt, scene 간 표본 SD는 {100 * fused_sd:.2f} pt이다."""
+- 투자 판정은 **{decision} / WIN {grade}**이다. 주지표 fused의 세 scene 평균은 {signed(fused_mean)} pt, scene 간 표본 SD는 {100 * fused_sd:.2f} pt이다. 세 scene으로 공간 재현성을 측정했으며, 학습 시드는 3개 미만이다."""
     close_report("cycle19", grade, f"Cycle 19 furnished bank {summary}, {decision}", body, [(RESULT, RESULT.name)])
     return grade
-
-
-def publish_win2(data):
-    report_file = MIRROR / "cycles" / f"av_localization_ju_hssd_20261204_{CYCLE_IDS['cycle19']}.md"
-    if any(path.stat().st_size > 5_000_000 for path in (report_file, MIRROR / "results" / RESULT.name)):
-        raise ValueError("Cycle 19 report or result exceeds the 5 MB publication limit")
-    report_name = "REPORT_hssd_cycles_20261204.md"
-    consolidated, mirror = OUT / report_name, MIRROR / report_name
-    old = consolidated.read_text()
-    if mirror.read_text() != old:
-        raise ValueError("Consolidated report and mirror differ")
-    primary = data["encoders"]["colleague"]["scene_macro_fused"]
-    headline = (f"WIN: 2 | HSSD 가구 포함 bank 3/3 scene 재현, GT-depth fused {signed(primary['delta'])} pt | "
-                f"src: av_localization/experiments/ju_geom/results/{RESULT.name}")
-    _, _, body = old.partition("\n")
-    body = body.replace(
-        "Cycle 19에서 재현성과 fused 효과를 확인 중이다.",
-        f"Cycle 19에서 세 val scene의 acoustic 기준을 모두 통과했고 GT-depth fused macro가 {signed(primary['delta'])} pt 올랐다.",
-    ).replace("scene 간 재현, GT-depth 융합 효과, 예측 depth", "추가 scene에서의 재현, 예측 depth")
-    content = (headline + "\n" + body).encode()
-    if content != old.encode():
-        write_verified(consolidated, content)
-        write_verified(mirror, content)
-        path = str(mirror.relative_to(REPO))
-        git(REPO, "diff", "--check", "--", path)
-        git(REPO, "-c", "user.name=Claude (ju session)", "-c", "user.email=branden.c.w.kang@gmail.com",
-            "commit", "--only", "-m", "ju_geom: record Cycle 19 WIN 2 in consolidated report", "-m", TRAILER, "--", path)
-    git(REPO, "push", "origin", "ju/geom-acoustic")
-    publish_board("evaluated (Go / WIN 2)")
-
-
-def publish_board(decision):
-    git(BOARD, "pull", "--rebase", "origin", "main")
-    paths = []
-    usage = BOARD / "usage/n1-k.txt"
-    old_usage = usage.read_text()
-    if " CPU Cycle 19 active " in old_usage:
-        updated = old_usage.split(" CPU Cycle 19", 1)[0].rstrip() + f" CPU Cycle 19 {decision}.\n"
-        write_verified(usage, updated.encode())
-        paths.append("usage/n1-k.txt")
-    card = BOARD / "fallback/n1-k.md"
-    old_card = card.read_text()
-    lines = old_card.splitlines(keepends=True)
-    for index, line in enumerate(lines):
-        if line.startswith("**Cycle 19 RUNNING since "):
-            _, _, remainder = line.partition(".** ")
-            lines[index] = f"**Cycle 19 {decision}.** {remainder}"
-            write_verified(card, "".join(lines).encode())
-            paths.append("fallback/n1-k.md")
-            break
-    if paths:
-        git(BOARD, "-c", "user.name=n1-k", "-c", "user.email=branden.c.w.kang@gmail.com",
-            "commit", "--only", "-m", "n1-k: cycle 19 terminal status", "--", *paths)
-        try:
-            git(BOARD, "push", "origin", "main")
-        except subprocess.CalledProcessError:
-            git(BOARD, "pull", "--rebase", "origin", "main")
-            git(BOARD, "push", "origin", "main")
 
 
 def finalize():
@@ -253,15 +200,14 @@ def finalize():
         return
     data = read_json(RESULT) if RESULT.exists() else evaluate()
     print(json.dumps(data, indent=2), flush=True)
-    if report(data) == 2:
-        publish_win2(data)
+    report(data)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check-inputs", action="store_true", help="Verify paired path and query contracts without running models.")
-    mode.add_argument("--finalize", action="store_true", help="Evaluate the completed render chain, report, and apply the preregistered push gate.")
+    mode.add_argument("--finalize", action="store_true", help="Evaluate the completed render chain and record the preregistered decision.")
     args = parser.parse_args()
     if args.check_inputs:
         for scene in SCENES:

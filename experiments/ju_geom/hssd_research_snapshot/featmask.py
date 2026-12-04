@@ -5,6 +5,8 @@ MASKS = ("none", "zero_early_E", "drop_N", "drop_E", "only_C", "zero_late_E")
 
 
 def mask_np(E, C, N, mask):
+    if mask == "none":
+        return E, C, N
     E, C, N = np.array(E, copy=True), np.array(C, copy=True), np.array(N, copy=True); T = E.shape[-1]
     if mask == "zero_early_E": E[..., : T // 2] = 0
     elif mask == "zero_late_E": E[..., T // 2 :] = 0

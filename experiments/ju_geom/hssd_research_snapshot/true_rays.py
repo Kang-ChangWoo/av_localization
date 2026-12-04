@@ -5,12 +5,11 @@ Same layout as recover_rays.py output: rays (n,11) in metres and beta (n,11) = 1
 so stage3 can switch between the exact rays (train/val only) and the recovered ones.
 """
 import sys
-from pathlib import Path
 
 import numpy as np
 
-JU = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(JU / "code"), str(JU / "hssd_research")]
+from hssd_paths import JU
+sys.path.insert(0, str(JU / "code"))
 from acoustic_branch.pilot_evaluate import angular_rays   # noqa: E402
 from common import OUT, V1, SPLITS                          # noqa: E402
 

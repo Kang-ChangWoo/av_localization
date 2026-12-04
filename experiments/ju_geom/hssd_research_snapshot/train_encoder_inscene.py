@@ -13,15 +13,14 @@ re-encoded with the current weights). Reports acoustic-only, fused at w=0.10 and
 from __future__ import annotations
 
 import argparse, json, sys, time
-from pathlib import Path
 
 import numpy as np
 import torch
 import torch.nn.functional as Fn
 
 torch.set_num_threads(16)
-JU = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(JU / "code"), str(JU / "hssd_research")]
+from hssd_paths import JU
+sys.path.insert(0, str(JU / "code"))
 import acoustic_branch.data as data_mod
 from gap01_hssd import safe_path
 data_mod.safe_path = safe_path

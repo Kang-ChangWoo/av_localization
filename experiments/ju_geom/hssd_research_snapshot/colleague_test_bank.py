@@ -14,10 +14,10 @@ import numpy as np
 import torch
 
 torch.set_num_threads(16)
-JU = Path(__file__).resolve().parents[1]
+from hssd_paths import JU
 ROOT = JU / "workspace" / "hssd_root"
 SNAP = ROOT / "AcousticContrastive/tools/full_dense_val/ccc4a5b23d16a997"
-sys.path.insert(0, str(SNAP)); sys.path.insert(1, str(JU / "hssd_research"))
+sys.path.insert(0, str(SNAP))
 from acoustic_branch.features import extract, roll_features
 from acoustic_branch.envelope_cache import extract as env_extract
 from acoustic_branch.contracts import recipe
@@ -36,6 +36,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ckpt", type=Path)
     parser.add_argument("--tag", help="Separate embedding tag for a candidate checkpoint.")
+    parser.add_argument("--evaluate-test", action="store_true", required=True,
+                        help="Prepare held-out embeddings only after a documented Go.")
     args = parser.parse_args()
     if bool(args.ckpt) != bool(args.tag):
         parser.error("Specify --ckpt and --tag together for a candidate checkpoint.")

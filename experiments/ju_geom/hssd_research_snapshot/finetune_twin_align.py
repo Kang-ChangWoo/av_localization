@@ -10,18 +10,17 @@ CPU (encoder is small): ~4 min/epoch at 61k pairs.
 from __future__ import annotations
 
 import argparse, json, sys, time
-from pathlib import Path
 
 import numpy as np
 import torch
 import torch.nn.functional as F
 
 torch.set_num_threads(24)
-JU = Path(__file__).resolve().parents[1]
+from hssd_paths import JU
 ROOT = JU / "workspace" / "hssd_root"
 SNAP = ROOT / "AcousticContrastive/tools/full_dense_val/ccc4a5b23d16a997"
-sys.path.insert(0, str(SNAP)); sys.path.insert(1, str(JU / "hssd_research"))
-from common import OUT
+sys.path.insert(0, str(SNAP))
+from common import OUT, require_scenes
 from colleague_encoder_eval import load_model
 from featmask import mask_t, MASKS
 
@@ -30,8 +29,13 @@ FEAT = OUT / "twin_pairs_feat" / "train_all"
 
 def load_scenes():
     sc = {}
-    for f in sorted(FEAT.glob("*.npz")):
-        d = np.load(f); sc[f.stem] = {k: torch.tensor(d[k]).half() if d[k].dtype == np.float32 and k[0] in "ECN" else torch.tensor(d[k]) for k in d.files}
+    files = sorted(FEAT.glob("*.npz"))
+    require_scenes("train", (f.stem for f in files))
+    for f in files:
+        with np.load(f) as d:
+            features = {k: torch.from_numpy(d[k]) for k in d.files}
+        sc[f.stem] = {k: v.half() if v.dtype == torch.float32 and k[0] in "ECN" else v
+                      for k, v in features.items()}
     return sc
 
 
@@ -46,7 +50,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--arm", choices=["control", "twin"], required=True); p.add_argument("--seed", type=int, default=0)
     p.add_argument("--epochs", type=int, default=4); p.add_argument("--lr", type=float, default=1e-4); p.add_argument("--tau", type=float, default=0.1)
-    p.add_argument("--lam", type=float, default=1.0); p.add_argument("--bs", type=int, default=256); p.add_argument("--device", default="cpu"); p.add_argument("--init", choices=["colleague", "scratch"], default="colleague"); p.add_argument("--towers", choices=["shared", "query_only", "two"], default="shared"); p.add_argument("--shuffle", action="store_true"); p.add_argument("--mask", choices=MASKS, default="none"); p.add_argument("--aug", choices=["none", "delta"], default="none"); p.add_argument("--aug-p", type=float, default=0.5)
+    p.add_argument("--lam", type=float, default=1.0); p.add_argument("--bs", type=int, default=256); p.add_argument("--device", default="cpu"); p.add_argument("--init", choices=["colleague", "scratch"], default="colleague"); p.add_argument("--towers", choices=["shared", "query_only", "two"], default="shared"); p.add_argument("--shuffle", action="store_true", help="Destroy within-scene correspondence for both losses as a negative control."); p.add_argument("--mask", choices=MASKS, default="none"); p.add_argument("--aug", choices=["none", "delta"], default="none"); p.add_argument("--aug-p", type=float, default=0.5)
     p.add_argument("--run-suffix", default="", help="Append a suffix to keep a new run separate from earlier checkpoints.")
     a = p.parse_args(); torch.manual_seed(a.seed); rng = np.random.default_rng(a.seed)
     out = OUT / "colleague_ft" / f"{a.arm}{'_scratch' if a.init == 'scratch' else ''}{'' if a.towers == 'shared' else '_' + a.towers}{'_shuf' if a.shuffle else ''}{'' if a.mask == 'none' else '_' + a.mask}{'' if a.aug == 'none' else '_aug' + a.aug}_s{a.seed}{a.run_suffix}"; out.mkdir(parents=True, exist_ok=True)

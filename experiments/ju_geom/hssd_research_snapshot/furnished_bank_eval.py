@@ -11,7 +11,7 @@ import numpy as np
 
 from common import OUT, paired_ci, save_npz_atomic
 from render_furnished_bank import (
-    DEST, SCENE, SCHEDULE_NAME, read_json, record_path, scene_paths, sha,
+    DEST, SCENE, SCHEDULE_NAME, THREADS, read_json, record_path, scene_paths, sha,
 )
 
 TWIN_CKPT = OUT / "colleague_ft/twin_s0/ep4.pt"
@@ -42,6 +42,27 @@ def checked_paths(scene=SCENE):
     return [record_path(inputs.dest, p["pose_id"], scene) for p in bank["positions"]]
 
 
+def verify_record(path, meta, pose, schedule, schedule_hash):
+    expected = {
+        "role": "Observed",
+        "geometry_kind": "furnished_native_scene",
+        "scene_id": schedule["scene_id"],
+        "split": schedule["split"],
+        "geometry_sha256": schedule["scene_sha256"],
+        "schedule_sha256": schedule_hash,
+        "pose_id": pose["pose_id"],
+        "centre_xyz_m": pose["centre_xyz_m"],
+        "base_acoustic_yaw_deg": 0,
+        "acoustics": schedule["acoustics"],
+        "microphone_angles_rad": schedule["microphone_angles_rad"],
+        "acoustic_threads": THREADS,
+        "cpu_only": True,
+    }
+    for key, value in expected.items():
+        if meta.get(key) != value:
+            raise ValueError(f"Furnished RIR metadata mismatch on {key}: {path}")
+
+
 def build_features(paths, workers, scene=SCENE):
     inputs = scene_paths(scene)
     schedule_path = inputs.dest / SCHEDULE_NAME
@@ -65,13 +86,12 @@ def build_features(paths, workers, scene=SCENE):
 
     def read_record(path, pose, schedule_hash):
         meta = read_json(path.with_suffix(".json"))
-        if (meta["geometry_kind"] != "furnished_native_scene" or meta["geometry_sha256"] != schedule["scene_sha256"]
-                or meta["schedule_sha256"] != schedule_hash or meta["pose_id"] != pose["pose_id"]
-                or meta["centre_xyz_m"] != pose["centre_xyz_m"] or meta["base_acoustic_yaw_deg"] != 0):
-            raise ValueError(f"Furnished RIR metadata mismatch: {path}")
+        verify_record(path, meta, pose, schedule, schedule_hash)
         if meta["rir_sha256"] != sha(path):
             raise ValueError(f"Furnished RIR checksum mismatch: {path}")
         raw = np.load(path)
+        if list(raw.shape) != meta["rir_shape"] or not np.isfinite(raw).all():
+            raise ValueError(f"Furnished RIR array shape or values disagree with the receipt: {path}")
         energy, coherence = extract(raw, feature_config)
         return energy, coherence, env_extract(raw)
 

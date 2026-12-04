@@ -15,14 +15,13 @@ Pre-registered: Go only if a rule beats linear on test by >= 4.5 pt (3-scene det
 from __future__ import annotations
 
 import argparse, json, sys
-from pathlib import Path
 
 import numpy as np
 
-JU = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(JU / "code"), str(JU / "hssd_research")]
+from hssd_paths import JU
+sys.path.insert(0, str(JU / "code"))
 from acoustic_branch.evaluation import standardized
-from common import OUT, ROOT, V1, load_scene, paired_ci
+from common import OUT, ROOT, V1, load_scene, paired_ci, require_query_order
 
 TEST_EVAL = ROOT / "AcousticContrastive/pilots/scene_subset_v1/corrected_yup_v2/evaluation"
 W = np.round(np.arange(0, 1.0001, 0.05), 2)
@@ -36,6 +35,10 @@ def load(tag, split):
         if split == "val" and e["split"] != "val":
             continue
         s = e["scene_id"]; d = load_scene(V1 / "score_cache" / split / s); cand = np.load(emb / f"{s}_cand.npy"); obs = np.load(emb / f"{s}_obs.npy")
+        queries = json.loads((ROOT / e["observation_schedule_path"]).read_text())["queries"]
+        require_query_order(d["truth"], [q["centre_xyz_m"] for q in queries], [q["world_yaw_deg"] for q in queries])
+        if cand.shape[:2] != (len(d["xy"]), 36) or len(obs) != len(queries):
+            raise ValueError(f"Embedding shapes do not match the score cache for {split}/{s}")
         for i in range(len(obs)):
             dist = np.linalg.norm(d["xy"] - d["truth"][i][:2], axis=1)
             out.append((np.einsum("cyd,d->cy", cand, obs[i]).astype(np.float32), np.asarray(d["scores"][i, 0], np.float32), dist.astype(np.float32)))
@@ -74,38 +77,64 @@ def rules():
     return R
 
 
-def gate_margin(data, grid_m, rng=None):
-    """hard 1-feature gate: w_lo for confident vision (margin>m) else w_hi; all three chosen on val."""
-    def margins(d):
-        return np.array([np.sort(zv.max(1))[-1] - np.sort(zv.max(1))[-2] for _, zv, _ in d])
-    return margins
+def margins(data):
+    return np.array([np.sort(zv.max(1))[-1] - np.sort(zv.max(1))[-2] for _, zv, _ in data])
+
+
+def select_gate(val, linear):
+    mv = margins(val)
+    hits = np.array([[ok(linear(sa, zv, w), dist) for w in W] for sa, zv, dist in val])
+    fallback = int(hits.mean(0).argmax())
+    best = None
+    for threshold in np.quantile(mv, [.1, .25, .5, .75, .9]):
+        confident = mv > threshold
+        jl = int(hits[confident].mean(0).argmax()) if confident.any() else fallback
+        unsure = ~confident
+        jh = int(hits[unsure].mean(0).argmax()) if unsure.any() else fallback
+        score = np.where(confident, hits[:, jl], hits[:, jh]).mean()
+        if best is None or score > best[0]:
+            best = (score, threshold, jl, jh)
+    return best
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__); p.add_argument("--tag", default="colleague"); a = p.parse_args()
-    val, test = load(a.tag, "val"), load(a.tag, "test"); res = {}; ref_ok = None
-    for name, (grid, f) in rules().items():
-        Mv = np.array([[ok(f(sa, zv, g), dist) for g in grid] for sa, zv, dist in val]); j = int(np.argmax(Mv.mean(0)))
-        ok_t = np.array([ok(f(sa, zv, grid[j]), dist) for sa, zv, dist in test])
-        r = dict(hyper=float(grid[j]), val=float(Mv[:, j].mean()), test=float(ok_t.mean()))
-        if ref_ok is None:
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--tag", default="colleague", help="Embedding tag.")
+    p.add_argument("--result-suffix", default="", help="Suffix for a separately approved test result.")
+    p.add_argument("--evaluate-test", action="store_true", required=True, help="Run only after a documented Go.")
+    a = p.parse_args()
+    result = OUT / f"fusion_rules_{a.tag or 'frozen'}{a.result_suffix}.json"
+    if result.exists():
+        p.error(f"Test result already exists: {result}")
+    val = load(a.tag, "val")
+    configurations = {}
+    for name, (grid, rule) in rules().items():
+        hits = np.array([[ok(rule(sa, zv, g), dist) for g in grid] for sa, zv, dist in val])
+        j = int(np.argmax(hits.mean(0)))
+        configurations[name] = (rule, grid[j], hits[:, j].mean())
+    linear = configurations["linear"][0]
+    v, margin, jl, jh = select_gate(val, linear)
+
+    test = load(a.tag, "test")
+    res = {}
+    for name, (rule, hyper, score) in configurations.items():
+        ok_t = np.array([ok(rule(sa, zv, hyper), dist) for sa, zv, dist in test])
+        r = dict(hyper=float(hyper), val=float(score), test=float(ok_t.mean()))
+        if name == "linear":
             ref_ok = ok_t
         else:
-            r["delta_vs_linear"] = float(ok_t.mean() - ref_ok.mean()); r["ci"] = paired_ci(ok_t, ref_ok)
-        res[name] = r; print(name, json.dumps(r), flush=True)
-    # hard margin gate
-    def marg(d): return np.array([np.sort(zv.max(1))[-1] - np.sort(zv.max(1))[-2] for _, zv, _ in d])
-    mv, mt = marg(val), marg(test); Mv = np.array([[ok((1 - w) * zv + w * standardized(sa), dist) for w in W] for sa, zv, dist in val])
-    Mt = np.array([[ok((1 - w) * zv + w * standardized(sa), dist) for w in W] for sa, zv, dist in test])
-    best = None
-    for m in np.quantile(mv, [0.1, 0.25, 0.5, 0.75, 0.9]):
-        lo, hi = mv > m, mv <= m
-        jl, jh = int(np.argmax(Mv[lo].mean(0))), int(np.argmax(Mv[hi].mean(0))); v = (Mv[lo, jl].sum() + Mv[hi, jh].sum()) / len(mv)
-        if best is None or v > best[0]: best = (v, m, jl, jh)
-    v, m, jl, jh = best; ok_t = np.where(mt > m, Mt[:, jl], Mt[:, jh])
-    r = dict(margin=float(m), w_confident=float(W[jl]), w_unsure=float(W[jh]), val=float(v), test=float(ok_t.mean()), delta_vs_linear=float(ok_t.mean() - ref_ok.mean()), ci=paired_ci(ok_t, ref_ok))
-    res["gate_margin"] = r; print("gate_margin", json.dumps(r), flush=True)
-    (OUT / f"fusion_rules_{a.tag or 'frozen'}.json").write_text(json.dumps(res, indent=2))
+            r["delta_vs_linear"] = float(ok_t.mean() - ref_ok.mean())
+            r["ci"] = paired_ci(ok_t, ref_ok)
+        res[name] = r
+        print(name, json.dumps(r), flush=True)
+    weights = np.where(margins(test) > margin, W[jl], W[jh])
+    ok_t = np.array([ok(linear(sa, zv, w), dist) for (sa, zv, dist), w in zip(test, weights, strict=True)])
+    r = dict(margin=float(margin), w_confident=float(W[jl]), w_unsure=float(W[jh]), val=float(v),
+             test=float(ok_t.mean()), delta_vs_linear=float(ok_t.mean() - ref_ok.mean()), ci=paired_ci(ok_t, ref_ok))
+    res["gate_margin"] = r
+    print("gate_margin", json.dumps(r), flush=True)
+    with result.open("x") as handle:
+        json.dump(res, handle, indent=2)
 
 
 if __name__ == "__main__":

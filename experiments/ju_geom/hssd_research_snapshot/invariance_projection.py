@@ -14,16 +14,13 @@ Go/Pivot/Kill (written in the cycle file before this ran): val fused gain vs fix
 """
 from __future__ import annotations
 
-import json, sys
-from pathlib import Path
+import argparse, json
 
 import numpy as np
 import torch
 import torch.nn.functional as Fn
 
 torch.set_num_threads(8)
-JU = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(JU / "hssd_research")]
 from common import OUT, V1, load_scene, scene_dirs, paired_ci, SPLITS
 
 W = np.round(np.arange(0, 1.0001, 0.05), 2)
@@ -85,6 +82,9 @@ def train_P(tr, va, dim=128, epochs=60, lr=1e-3, tau=0.07, both=False, seed=0):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--evaluate-test", action="store_true", help="Evaluate the frozen validation choice after a documented Go.")
+    args = parser.parse_args()
     tr, va = load_pairs("train"), load_pairs("val")
     res = {}
     # (a) shift diagnosis
@@ -116,15 +116,17 @@ def main():
                                               ci=paired_ci(M[:, j], base_val[:, jb])))
         np.save(OUT / "emb" / f"invariance_P_{tag}.npy", P)
         print(tag, json.dumps(res[f"P_{tag}"]["val_fused"]), "in-scene r1", round(r1, 4), "ep", ep, flush=True)
-    # test once with the val-selected variant and w
-    pick = max(("query_only", "query+bank"), key=lambda t: res[f"P_{t}"]["val_fused"]["r1"])
-    P = np.load(OUT / "emb" / f"invariance_P_{pick}.npy"); wj = int(np.argmax(np.abs(W - res[f"P_{pick}"]["val_fused"]["best_w"]) < 1e-9))
-    Mt = bank_eval("test", P, pick == "query+bank"); Bt = bank_eval("test")
-    res["test_once"] = dict(variant=pick, w=float(W[wj]), r1=float(Mt[:, wj].mean()), identity_at_w010=float(Bt[:, 2].mean()),
-                            gain_vs_fixed_w010=float(Mt[:, wj].mean() - Bt[:, 2].mean()), ci=paired_ci(Mt[:, wj], Bt[:, 2]),
-                            acoustic_only=float(Mt[:, -1].mean()), identity_acoustic_only=float(Bt[:, -1].mean()))
-    print("TEST", json.dumps(res["test_once"]), flush=True)
-    (OUT / "invariance_projection.json").write_text(json.dumps(res, indent=2, default=float))
+    if args.evaluate_test:
+        # test once with the val-selected variant and w
+        pick = max(("query_only", "query+bank"), key=lambda t: res[f"P_{t}"]["val_fused"]["r1"])
+        P = np.load(OUT / "emb" / f"invariance_P_{pick}.npy"); wj = int(np.argmax(np.abs(W - res[f"P_{pick}"]["val_fused"]["best_w"]) < 1e-9))
+        Mt = bank_eval("test", P, pick == "query+bank"); Bt = bank_eval("test")
+        res["test_once"] = dict(variant=pick, w=float(W[wj]), r1=float(Mt[:, wj].mean()), identity_at_w010=float(Bt[:, 2].mean()),
+                                gain_vs_fixed_w010=float(Mt[:, wj].mean() - Bt[:, 2].mean()), ci=paired_ci(Mt[:, wj], Bt[:, 2]),
+                                acoustic_only=float(Mt[:, -1].mean()), identity_acoustic_only=float(Bt[:, -1].mean()))
+        print("TEST", json.dumps(res["test_once"]), flush=True)
+    result = OUT / ("invariance_projection.json" if args.evaluate_test else "invariance_projection_val.json")
+    result.write_text(json.dumps(res, indent=2, default=float))
 
 
 if __name__ == "__main__":

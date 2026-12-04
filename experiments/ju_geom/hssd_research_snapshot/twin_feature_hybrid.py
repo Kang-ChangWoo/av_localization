@@ -11,16 +11,15 @@ from __future__ import annotations
 
 import json, sys
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
 import numpy as np
 import torch
 
 torch.set_num_threads(16)
-JU = Path(__file__).resolve().parents[1]
+from hssd_paths import JU
 ROOT = JU / "workspace" / "hssd_root"
 SNAP = ROOT / "AcousticContrastive/tools/full_dense_val/ccc4a5b23d16a997"
-sys.path.insert(0, str(SNAP)); sys.path.insert(1, str(JU / "hssd_research")); sys.path.insert(2, str(JU / "code"))
+sys.path[:0] = [str(SNAP), str(JU / "code")]
 from acoustic_branch.evaluation import standardized
 from common import OUT, V1, load_scene, paired_ci
 from colleague_encoder_eval import load_model, query_feats, encode

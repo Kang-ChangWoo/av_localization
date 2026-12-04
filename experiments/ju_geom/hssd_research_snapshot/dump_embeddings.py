@@ -7,15 +7,14 @@ Check: cosine scores reproduce the cached acoustic z-score up to standardisation
 """
 from __future__ import annotations
 
-import os
+import argparse
 import sys
-from pathlib import Path
 
 import numpy as np
 import torch
 
-JU = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(JU / "code"), str(JU / "hssd_research")]
+from hssd_paths import JU
+sys.path.insert(0, str(JU / "code"))
 import acoustic_branch.data as data_mod   # noqa: E402
 from gap01_hssd import safe_path           # noqa: E402
 data_mod.safe_path = safe_path
@@ -30,12 +29,16 @@ EMB = OUT / "emb"
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--include-test", action="store_true", help="Prepare the held-out artifacts for a documented Go.")
+    args = parser.parse_args()
     dev = torch.device("cuda")
     cfg = read(V1 / "config.json"); index = read(V1 / "bank_index.json"); ready = read(V1 / "ready.json")
     state = torch.load(ROOT / cfg["acoustic_checkpoint"], map_location="cpu", weights_only=False)
     model = AcousticEncoder(**cfg["acoustic_model"]).to(dev).eval(); model.load_state_dict(state["model"])
-    jobs = [(e["split"], e["scene_id"], e) for e in index["scenes"]]
-    jobs += [("test", s, None) for s in index["selection"]["test"]]
+    jobs = [(e["split"], e["scene_id"], e) for e in index["scenes"] if e["split"] in ("train", "val")]
+    if args.include_test:
+        jobs += [("test", s, None) for s in index["selection"]["test"]]
     for split, scene, entry in jobs:
         (EMB / split).mkdir(parents=True, exist_ok=True)
         cp, op = EMB / split / f"{scene}_cand.npy", EMB / split / f"{scene}_obs.npy"

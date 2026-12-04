@@ -11,6 +11,7 @@ union with acoustic modes, and whether acoustic carries yaw at the true cell.
 """
 from __future__ import annotations
 
+import argparse
 import json
 
 import numpy as np
@@ -33,8 +34,10 @@ def per_query(split):
             yield d, i, z
 
 
-def run_split(split):
+def run_split(split, keys=None):
     """Chosen (cell, yaw) per query for every config, plus diagnostics."""
+    if split == "test" and keys is None:
+        raise ValueError("Test requires configurations fixed on validation")
     rec = {}
     def put(key, scene, cell, yaw):
         rec.setdefault(key, {}).setdefault(scene, []).append((cell, yaw))
@@ -47,18 +50,22 @@ def run_split(split):
             k = int(flat.argmax()); return k // n36, k % n36
         v, a = z[0], z[1]
         put("vision", s, *pick(v)); put("acoustic", s, *pick(a))
-        W = torch.tensor(W_GRID, device=dev)[:, None]
+        weights = [w for w in W_GRID if keys is None or f"fixed_w{w:.2f}" in keys]
+        W = torch.tensor(weights, dtype=torch.float64, device=dev)[:, None]
         fused = (1 - W) * v[None] + W * a[None]
         ks = fused.argmax(1).cpu().numpy()
-        for w, k in zip(W_GRID, ks):
+        for w, k in zip(weights, ks):
             put(f"fixed_w{w:.2f}", s, int(k) // n36, int(k) % n36)
         lv = {T: torch.log_softmax(v / T, 0) for T in T_GRID}
         la = {T: torch.log_softmax(a / T, 0) for T in T_GRID}
         for al in A_GRID:
             for tv in T_GRID:
                 for ta in T_GRID:
+                    key = f"mix_a{al}_tv{tv}_ta{ta}"
+                    if keys is not None and key not in keys:
+                        continue
                     p = torch.logaddexp(lv[tv] + np.log(1 - al), la[ta] + np.log(al))
-                    put(f"mix_a{al}_tv{tv}_ta{ta}", s, *pick(p))
+                    put(key, s, *pick(p))
         # top-K rerank as in v1 (vision top-50 XY, acoustic picks XY, vision yaw)
         vz = v.reshape(-1, 36); az = a.reshape(-1, 36)
         top = torch.argsort(-vz.max(1).values, stable=True)[:50]
@@ -91,8 +98,15 @@ def evaluate(rec_key, meta):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--evaluate-test", action="store_true", required=True, help="Run only after a documented Go.")
+    parser.add_argument("--tag", default="")
+    args = parser.parse_args()
+    result = OUT / f"stage1_fusion{args.tag}.json"
+    report = result.with_suffix(".md")
+    if result.exists() or report.exists():
+        parser.error(f"Stage 1 output already exists: {result} or {report}")
     OUT.mkdir(parents=True, exist_ok=True)
-    res = {}
     rv, dv, mv = run_split("val")
     val = {k: evaluate(r, mv)[0] for k, r in rv.items()}
     fw = [k for k in val if k.startswith("fixed_w")]
@@ -100,9 +114,9 @@ def main():
     mixes = [k for k in val if k.startswith("mix_")]
     best_mix = max(mixes, key=lambda k: (val[k]["scene_macro_R@1m"], val[k]["R@1m30deg"]))
     print("val selection:", best_w, val[best_w]["scene_macro_R@1m"], best_mix, val[best_mix]["scene_macro_R@1m"], flush=True)
-    rt, dt, mt = run_split("test")
     chosen = {"vision": "vision", "acoustic": "acoustic", "equal_1to1": "fixed_w0.50",
               "topk_rerank": "topk_rerank", "fixed_w(val)": best_w, "mixture(val)": best_mix}
+    rt, dt, mt = run_split("test", set(chosen.values()))
     test = {}
     E = {}
     for name, key in chosen.items():
@@ -112,7 +126,7 @@ def main():
         ok = E[name][0] <= 1
         test[name]["delta_vs_equal_R@1m"] = float(ok.mean() - base.mean())
         test[name]["ci_vs_equal"] = paired_ci(ok, base)
-    curve = {k: dict(val=val[k]["scene_macro_R@1m"], test=evaluate(rt[k], mt)[0]["R@1m"]) for k in fw}
+    curve = {k: dict(val=val[k]["scene_macro_R@1m"]) for k in fw}
     def summarise(diag):
         return dict(n=len(diag),
             coverage={f"top{K}": float(np.mean([d["cov"][K] for d in diag])) for K in (1, 3, 5, 10)},
@@ -126,7 +140,7 @@ def main():
                                      "acoustic": float(np.mean([d["ac_yaw_err_at_gt"] <= 30 for d in diag]))})
     res = dict(test=test, fixed_w_curve=curve, diagnostics=dict(val=summarise(dv), test=summarise(dt)),
                selection=dict(fixed_w=best_w, mixture=best_mix, metric="val scene-macro R@1m"))
-    (OUT / "stage1_fusion.json").write_text(json.dumps(res, indent=2))
+    result.write_text(json.dumps(res, indent=2))
     L = ["# HSSD Stage 1: fusion-rule controls (pilot v1 caches)\n",
          "Test = 3 scenes, 1472 queries. Scalars chosen on the 3 val scenes (1704 queries) by scene-macro R@1m. "
          "CI: paired query bootstrap vs the 1:1 rule.\n",
@@ -136,10 +150,10 @@ def main():
         L.append(f"| {name} | {r['key']} | {100*r['val']['scene_macro_R@1m']:.1f} | {100*t['R@0.5m']:.1f} | {100*t['R@1m']:.1f} | "
                  f"{100*t['R@2m']:.1f} | {100*t['R@1m30deg']:.1f} | {t['median_m']:.2f} | "
                  f"{100*r['delta_vs_equal_R@1m']:+.1f} [{100*r['ci_vs_equal'][0]:+.1f}, {100*r['ci_vs_equal'][1]:+.1f}] |")
-    L += ["\n## Fixed-weight curve (acoustic weight w)\n", "| w | val macro R@1m | test R@1m |", "|---|---|---|"]
-    L += [f"| {k[7:]} | {100*v['val']:.1f} | {100*v['test']:.1f} |" for k, v in curve.items()]
+    L += ["\n## Fixed-weight curve (acoustic weight w)\n", "| w | val macro R@1m |", "|---|---|"]
+    L += [f"| {k[7:]} | {100*v['val']:.1f} |" for k, v in curve.items()]
     L += ["\n## Diagnostics\n", "```", json.dumps(res["diagnostics"], indent=1), "```"]
-    (OUT / "stage1_fusion.md").write_text("\n".join(L) + "\n")
+    report.write_text("\n".join(L) + "\n")
     print("\n".join(L))
 
 

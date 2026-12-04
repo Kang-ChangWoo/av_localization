@@ -16,7 +16,9 @@ def ci(delta, rng):
 
 def compare(path_a, path_b, expected_scenes=None):
     with np.load(path_a) as a, np.load(path_b) as b:
-        scenes = sorted(set(a.files) & set(b.files))
+        if set(a.files) != set(b.files):
+            raise ValueError(f"Different scene sets in {path_a} and {path_b}")
+        scenes = sorted(a.files)
         if expected_scenes is not None and scenes != expected_scenes:
             raise ValueError(f"Expected all val scenes in both {path_a} and {path_b}")
         if not scenes or any(a[s].shape != b[s].shape for s in scenes):

@@ -16,8 +16,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
-JU = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(JU / "code"), str(JU / "hssd_research")]
+from hssd_paths import JU
+sys.path.insert(0, str(JU / "code"))
 import acoustic_branch.data as data_mod  # noqa: E402
 
 

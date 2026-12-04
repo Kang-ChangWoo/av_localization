@@ -6,14 +6,14 @@ Check: the frozen trunk on these features reproduces the cached query embeddings
 """
 from __future__ import annotations
 
+import argparse
 import sys
-from pathlib import Path
 
 import numpy as np
 import torch
 
-JU = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(JU / "code"), str(JU / "hssd_research")]
+from hssd_paths import JU
+sys.path.insert(0, str(JU / "code"))
 import acoustic_branch.data as data_mod   # noqa: E402
 from gap01_hssd import safe_path           # noqa: E402
 data_mod.safe_path = safe_path
@@ -29,15 +29,20 @@ TEST_EVAL = ROOT / "AcousticContrastive/pilots/scene_subset_v1/corrected_yup_v2/
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--include-test", action="store_true", help="Prepare the held-out artifacts for a documented Go.")
+    args = parser.parse_args()
     dev = torch.device("cuda")
     cfg = read(V1 / "config.json"); index = read(V1 / "bank_index.json")
     state = torch.load(ROOT / cfg["acoustic_checkpoint"], map_location="cpu", weights_only=False)
     model = AcousticEncoder(**cfg["acoustic_model"]).to(dev).eval(); model.load_state_dict(state["model"])
-    ready = {"train": read(V1 / "ready.json"), "val": read(V1 / "ready.json"), "test": read(TEST_EVAL / "ready.json")}
+    ready = dict.fromkeys(("train", "val"), read(V1 / "ready.json"))
     sched = {e["scene_id"]: e["observation_schedule_path"] for e in index["scenes"]}
-    for e in read(TEST_EVAL / "bank_index.json")["scenes"]:
-        sched[e["scene_id"]] = e["observation_schedule_path"]
-    for split in ("train", "val", "test"):
+    if args.include_test:
+        ready["test"] = read(TEST_EVAL / "ready.json")
+        for e in read(TEST_EVAL / "bank_index.json")["scenes"]:
+            sched[e["scene_id"]] = e["observation_schedule_path"]
+    for split in ready:
         for scene in SPLITS[split]:
             oe, oc, rec = pe.feature_arrays(ROOT, ready[split], scene, "Observed")
             queries = read(ROOT / sched[scene])["queries"]

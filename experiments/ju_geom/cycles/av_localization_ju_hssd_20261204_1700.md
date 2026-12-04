@@ -1,4 +1,4 @@
-WIN: 2 | Cycle 19 furnished bank 주판정 acoustic ≥ +10 pt 3/3, fused 양수 3/3, Go | src: av_localization/experiments/ju_geom/results/furnished_bank_cycle19.json
+WIN: 1 | Cycle 19 furnished bank 주판정 acoustic ≥ +10 pt 3/3, fused 양수 3/3, Go | src: av_localization/experiments/ju_geom/results/furnished_bank_cycle19.json
 # Cycle 19 · Furnished bank oracle 재현
 
 가구를 넣은 bank가 Cycle 18의 acoustic 이득을 다른 두 pilot val scene에서도 재현하고 GT-depth vision과의 융합에서도 이득을 낸다는 가설을 등록한다. 기존 `108736737_177263406`의 3,961개 RIR를 재사용한다. `102344457`의 4,017개와 `105515448_173104512`의 6,385개 lite bank 셀에서 base-000 RIR 하나씩 렌더한다. 나머지 다섯 heading은 동일한 channel roll로 만든다. 각 scene의 원래 Observed 가구 형상, 기존 셀 좌표와 query 순서를 유지한다. 두 scene은 CPU worker 8개, nice 10으로 순차 실행한다. 결과는 `outputs/hssd_research/furnished_bank/<scene>/`에 저장한다. Cycle 18의 생산 로그 `outputs/hssd_research/furnished_bank/108736737_177263406/run/status.json`에 기록된 3,961개 / 2,372.17초를 적용하면 약 40분과 64분, 합계 약 104분이다. 이 추정은 렌더에 해당하며 CPU 평가는 이후 진행한다.
@@ -31,4 +31,4 @@ floorplan에서 고정한 fused weight와 macro 결과는 `colleague` w=0.65, 3-
 - 배운 점은 주판정 acoustic ≥ +10 pt 3/3, fused 양수 3/3이다. 복제 단위는 사전 고정한 세 scene이다.
 - 음성 대조의 twin query 성능은 furnished bank에서 모든 scene에서 예상대로 감소했다.
 - 남은 불확실성은 새로운 test scene, 예측 depth와의 fused 성능, native stage 차이의 기여다. Test-time floorplan에 가구 형상이 필요하므로 검증 oracle로 해석한다.
-- 투자 판정은 **Go / WIN 2**이다. 주지표 fused의 세 scene 평균은 +16.13 pt, scene 간 표본 SD는 5.36 pt이다.
+- 투자 판정은 **Go / WIN 1**이다. 주지표 fused의 세 scene 평균은 +16.13 pt, scene 간 표본 SD는 5.36 pt이다. 세 scene으로 공간 재현성을 측정했으며, 학습 시드는 3개 미만이다.

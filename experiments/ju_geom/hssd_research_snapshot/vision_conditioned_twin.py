@@ -10,16 +10,15 @@ TEST once with the val-selected variant/w. CPU.
 """
 from __future__ import annotations
 
-import json, sys
-from pathlib import Path
+import argparse, json, sys
 
 import numpy as np
 import torch
 import torch.nn.functional as Fn
 
 torch.set_num_threads(8)
-JU = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(JU / "code"), str(JU / "hssd_research")]
+from hssd_paths import JU
+sys.path.insert(0, str(JU / "code"))
 from acoustic_branch.pilot_evaluate import angular_rays
 from common import OUT, V1, SPLITS, load_scene, scene_dirs, paired_ci
 from invariance_projection import load_pairs, bank_eval, W
@@ -102,8 +101,11 @@ def bank_eval_adapted(split, emb):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--evaluate-test", action="store_true", help="Evaluate the frozen validation choice after a documented Go.")
+    args = parser.parse_args()
     rng = np.random.default_rng(0)
-    tabs = {s: rays_for(s) for s in ("train", "val", "test")}
+    tabs = {s: rays_for(s) for s in ("train", "val")}
     tr = attach(load_pairs("train"), tabs["train"]); va = attach(load_pairs("val"), tabs["val"])
     print("pairs with rays: train", len(tr["of"]), "val", len(va["of"]), flush=True)
     base_val = bank_eval("val"); jb = int(np.argmax(base_val.mean(0))); base_r1 = float(base_val[:, jb].mean())
@@ -136,15 +138,16 @@ def main():
                 best_overall = (best[0], best[1], best[3], seed)
         res[mode] = dict(runs=runs, val_gain_mean=float(np.mean([r["gain"] for r in runs])))
         print("==", mode, "val gain mean", round(100 * res[mode]["val_gain_mean"], 2), flush=True)
-    if best_overall is not None:
+    if args.evaluate_test and best_overall is not None:
         model = Adapter(); model.load_state_dict(best_overall[1]); model.eval()
-        Mt = bank_eval_adapted("test", query_adapted(model, "test", "rays", tabs["test"], rng)); Bt = bank_eval("test")
+        Mt = bank_eval_adapted("test", query_adapted(model, "test", "rays", rays_for("test"), rng)); Bt = bank_eval("test")
         wj = int(np.argmax(np.abs(W - best_overall[2]) < 1e-9))
         res["test_once"] = dict(seed=best_overall[3], w=best_overall[2], r1=float(Mt[:, wj].mean()), fixed_w010=float(Bt[:, 2].mean()),
                                 gain=float(Mt[:, wj].mean() - Bt[:, 2].mean()), ci=paired_ci(Mt[:, wj], Bt[:, 2]),
                                 acoustic_only=float(Mt[:, -1].mean()), identity_acoustic_only=float(Bt[:, -1].mean()))
         print("TEST", json.dumps(res["test_once"]), flush=True)
-    (OUT / "vision_conditioned_twin.json").write_text(json.dumps(res, indent=2, default=float))
+    result = OUT / ("vision_conditioned_twin.json" if args.evaluate_test else "vision_conditioned_twin_val.json")
+    result.write_text(json.dumps(res, indent=2, default=float))
 
 
 if __name__ == "__main__":

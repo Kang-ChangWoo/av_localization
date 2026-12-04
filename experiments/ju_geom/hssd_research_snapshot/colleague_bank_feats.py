@@ -7,14 +7,13 @@ from __future__ import annotations
 
 import json, sys, time
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
 import numpy as np
 
-JU = Path(__file__).resolve().parents[1]
+from hssd_paths import JU
 ROOT = JU / "workspace" / "hssd_root"
 SNAP = ROOT / "AcousticContrastive/tools/full_dense_val/ccc4a5b23d16a997"
-sys.path.insert(0, str(SNAP)); sys.path.insert(1, str(JU / "hssd_research"))
+sys.path.insert(0, str(SNAP))
 from common import OUT, V1
 from colleague_test_bank import bank_feats
 

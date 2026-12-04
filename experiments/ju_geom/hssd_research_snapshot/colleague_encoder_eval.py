@@ -14,21 +14,22 @@ from __future__ import annotations
 
 import json, sys
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
 import numpy as np
 import torch
 
 torch.set_num_threads(16)
-JU = Path(__file__).resolve().parents[1]
+from hssd_paths import JU
 ROOT = JU / "workspace" / "hssd_root"
 SNAP = ROOT / "AcousticContrastive/tools/full_dense_val/ccc4a5b23d16a997"
-sys.path.insert(0, str(SNAP)); sys.path.insert(1, str(JU / "hssd_research"))
+sys.path.insert(0, str(SNAP))
 from acoustic_branch.train import AcousticEncoder                      # noqa: E402  (snapshot version, supports 'all')
 from acoustic_branch.features import extract, roll_features           # noqa: E402
 from acoustic_branch.envelope_cache import extract as env_extract     # noqa: E402
 from acoustic_branch.contracts import recipe                          # noqa: E402
-from common import OUT, V1, load_scene, SPLITS, paired_ci             # noqa: E402
+from common import OUT, V1, load_scene, require_query_order, scene_ids             # noqa: E402
+
+from featmask import mask_np
 
 FULL = ROOT / "AcousticContrastive/full_scene_v1"
 DV = FULL / "dense_val_best_last_v1"
@@ -56,21 +57,29 @@ def encode(model, feats, bs=256):
     for k in range(0, len(feats), bs):
         E = torch.tensor(np.stack([f[0] for f in feats[k:k + bs]])); C = torch.tensor(np.stack([f[1] for f in feats[k:k + bs]]))
         N = torch.tensor(np.stack([f[2] for f in feats[k:k + bs]]))
-        out.append(model(E, C, N).numpy())
+        features = mask_np(E.numpy(), C.numpy(), N.numpy(), getattr(model, "feature_mask", "none"))
+        out.append(model(*(torch.from_numpy(array) for array in features)).numpy())
     return np.concatenate(out)
 
 
 def bank_shards(scene):
     folder = DV / "embeddings" / scene
-    return [(int(p.name) * 256, np.load(p / "best.npy")) for p in sorted(folder.iterdir()) if p.is_dir()]
+    return [(int(p.name) * 256, np.load(p / "best.npy")) for p in sorted((p for p in folder.iterdir() if p.is_dir()), key=lambda p: int(p.name))]
 
 
 def assemble(shards, cells):
     cand = np.empty((cells, 36, 128), np.float32)
+    covered = np.zeros(cells * 6, dtype=bool)
     for first, values in shards:
+        last = first + len(values)
+        if first < 0 or last > len(covered) or covered[first:last].any() or values.shape[1:] != (6, 128):
+            raise ValueError(f"Invalid or overlapping bank shard at row {first}")
+        covered[first:last] = True
         for yaw in range(36):
             base, roll = recipe(yaw * 10); raw = np.arange(first, first + len(values)); sel = raw % 6 == base // 10
             cand[raw[sel] // 6, yaw] = values[sel, roll % 6]
+    if not covered.all():
+        raise ValueError("Missing physical bank rows")
     return cand
 
 
@@ -78,7 +87,7 @@ def main():
     model = load_model(); res = {"lite19": {}, "fused3": {}}
     sched_dir = ROOT / "RIR/manifests/dense_banks_v1/schedules/val"
     lite_rows = {}
-    val_scenes = json.loads((ROOT / "manifests/scene_splits_v1.json").read_text())["val"]   # all 19, not the pilot's 3
+    val_scenes = scene_ids("val")
     for s in val_scenes:
         sp = sched_dir / f"{s}.json"
         if not sp.exists():
@@ -102,7 +111,7 @@ def main():
             assert np.allclose(d["xy"], xy, atol=1e-6), "pilot bank cell order mismatch"
             cand = assemble(shards, len(pos))
             # queries in the pilot cache follow the same positive_pairs schedule order
-            assert len(d["truth"]) == len(q)
+            require_query_order(d["truth"], [x["centre_xyz_m"] for x in q], [x["world_yaw_deg"] for x in q])
             M = []
             for i in range(len(q)):
                 gt3 = d["truth"][i]; ok = np.linalg.norm(xy - gt3[:2], axis=1) <= 1.0

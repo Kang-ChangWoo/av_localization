@@ -1,0 +1,16 @@
+test_eval_from_emb_check.json many116_best0134 fused query counts [552, 488, 432] old CI [0.02377717391304348, 0.06317934782608696] scene CI [0.014344262295082011, 0.07608695652173914]
+test_eval_from_emb_check.json many116_best0134 acoustic query counts [552, 488, 432] old CI [0.09578804347826086, 0.14741847826086957] scene CI [0.0625, 0.15217391304347822]
+test_eval_from_emb_colleague_vs_mine.json many116_ep5 fused query counts [552, 488, 432] old CI [-0.029891304347826088, 0.008152173913043478] scene CI [-0.02459016393442626, 0.0]
+test_eval_from_emb_colleague_vs_mine.json many116_ep5 acoustic query counts [552, 488, 432] old CI [-0.004755434782608696, 0.04891304347826087] scene CI [-0.03483606557377039, 0.06481481481481483]
+test_eval_from_emb_three_encoders.json colleague_full_scene_v1 fused query counts [552, 488, 432] old CI [0.05366847826086957, 0.09307065217391304] scene CI [0.06557377049180335, 0.08152173913043481]
+test_eval_from_emb_three_encoders.json colleague_full_scene_v1 acoustic query counts [552, 488, 432] old CI [0.13789062500000002, 0.19089673913043478] scene CI [0.11342592592592593, 0.2028688524590163]
+test_eval_from_emb_three_encoders.json many116_ep5 fused query counts [552, 488, 432] old CI [0.042119565217391304, 0.08288043478260869] scene CI [0.040983606557377095, 0.08152173913043481]
+test_eval_from_emb_three_encoders.json many116_ep5 acoustic query counts [552, 488, 432] old CI [0.15964673913043478, 0.21331521739130435] scene CI [0.16803278688524595, 0.20833333333333334]
+Lite acoustic: all 19 published caches have only valid queries and valid nearest cells
+Pilot val query order matches: 102344457 4017 furnished cells
+Pilot val query order matches: 105515448_173104512 6385 furnished cells
+Pilot val query order matches: 108736737_177263406 3961 furnished cells
+Lite acoustic exact match: 108736737_177263406 {'n': 680, 'R1': 0.5588235294117647, 'R2': 0.6926470588235294, 'far5': 0.18529411764705883, 'median_rank': 7.0, 'cells': 3961}
+colleague model: features all epoch 3
+Lite fusion all weights exact match: 108736737_177263406 acoustic R@1m 0.5661764705882353
+Cycle 19 fixed Go verified from archived scene counts, Cycle 18 overlap exact: {'acoustic_scenes_at_least_10pt': 3, 'fused_positive_scenes': 3, 'fused_macro_positive': True, 'reverse_control_negative_on_every_scene': True} fused {'floorplan': 0.5406862745098039, 'furnished': 0.702001633986928, 'delta': 0.1613153594771242}

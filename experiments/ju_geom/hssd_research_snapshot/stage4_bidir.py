@@ -244,6 +244,12 @@ def vision_only(model, scenes):
     return S3.evaluate(scenes, S3.predict(model, scenes, mode="vision"))
 
 
+def set_scene_permutations(scenes, shuffle, seed):
+    generator = torch.Generator(device=dev).manual_seed(seed)
+    for scene in scenes:
+        scene.perm = torch.randperm(scene.n, generator=generator, device=dev) if shuffle else None
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--variants", nargs="+", default=list(VARIANTS))
@@ -251,6 +257,7 @@ def main():
     p.add_argument("--epochs", type=int, default=15); p.add_argument("--lr", type=float, default=1e-3)
     p.add_argument("--wd", type=float, default=1e-2); p.add_argument("--tau", type=float, default=0.02)
     p.add_argument("--trainval-rays", choices=["true", "recovered"], default="true"); p.add_argument("--tag", default="")
+    p.add_argument("--evaluate-test", action="store_true", required=True, help="Historical protocol, run only after a documented Go.")
     a = p.parse_args()
     S3.RAY_SOURCE["train"] = S3.RAY_SOURCE["val"] = a.trainval_rays
     S3.LOSS, S3.TAU = "posset", a.tau
@@ -269,13 +276,14 @@ def main():
     for name in a.variants:
         cfg = VARIANTS[name]; runs = []
         for seed in a.seeds:
-            torch.manual_seed(seed)
-            for sc in tr + va + te:
-                sc.perm = torch.randperm(sc.n, device=dev) if cfg.get("shuf") else None
-            model = Bidir(w0v if cfg.get("a2v") else w0, trunk, cfg.get("v2a"), cfg.get("a2v"), cfg.get("gate", "fixed"),
-                          vrc=cfg.get("vrc")).to(dev)
+            set_scene_permutations(tr, cfg.get("shuf"), seed)
+            set_scene_permutations(va, cfg.get("shuf"), seed + 1)
+            model = S3.seeded_model(seed, Bidir, w0v if cfg.get("a2v") else w0, trunk,
+                                    cfg.get("v2a"), cfg.get("a2v"), cfg.get("gate", "fixed"),
+                                    vrc=cfg.get("vrc")).to(dev)
             obj = cfg["obj"]
             info = S3.train(model, tr, va, obj, a.epochs, a.lr, a.wd, seed, select_w=(obj != "fusion"))
+            set_scene_permutations(te, cfg.get("shuf"), seed + 2)
             m, e = S3.evaluate(te, S3.predict(model, te, w=info["w"]) if obj != "fusion" else S3.predict(model, te))
             mtr, _ = S3.evaluate(tr, S3.predict(model, tr, w=info["w"]) if obj != "fusion" else S3.predict(model, tr))
             info["train"] = mtr; info["final_drift"] = info["history"][-1].get("param_drift")

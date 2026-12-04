@@ -17,11 +17,11 @@ import numpy as np
 import torch
 
 torch.set_num_threads(24)
-JU = Path(__file__).resolve().parents[1]
+from hssd_paths import JU
 ROOT = JU / "workspace" / "hssd_root"
 SNAP = ROOT / "AcousticContrastive/tools/full_dense_val/ccc4a5b23d16a997"
-sys.path.insert(0, str(SNAP)); sys.path.insert(1, str(JU / "hssd_research")); sys.path.insert(2, str(JU / "code"))
-from common import OUT, V1, load_scene
+sys.path[:0] = [str(SNAP), str(JU / "code")]
+from common import OUT, V1, load_scene, save_npz_atomic, scene_ids
 from eval_colleague_ckpt import get_model, get_pair, enc, rolled
 
 LITE = OUT / "lite_val"; W = np.round(np.arange(0, 1.0001, 0.05), 2); YAWBINS = np.array([0, 6, 12, 18, 24, 30])   # roll r -> yaw 60r -> bin 6r
@@ -36,6 +36,8 @@ def scene_lite_matrices(m, s, vision="vgt", mb=None, vision_dir=LITE, bank_dir=N
     with (np.load(LITE / f"{s}.npz") as d, np.load(LITE / f"{s}_env.npz") as n,
           np.load(vision_dir / f"{s}_{vision}.npz") as v):
         bv = d["valid"] & n["valid"]; qv = d["q_valid"] & n["q_valid"] & v["valid"]
+        if not bv.any() or not qv.any():
+            raise ValueError(f"No usable cells or queries in {s}")
         if bank_dir is None:
             E, C, N = d["energy"][bv], d["coherence"][bv], n["envelope"][bv]
         else:
@@ -83,28 +85,27 @@ def main():
             xy = np.asarray(d["xy"]); qx = np.asarray(d["truth"])[:, :2]
             A_full = np.einsum("cyd,qd->qcy", cand[:, YAWBINS], obs); V_full = np.stack([np.asarray(d["scores"][i, 0])[:, YAWBINS] for i in range(len(obs))])
             M_full = ok_grid(A_full, V_full, xy, qx)
-            A, Vs, xy2, qx2 = scene_lite(m, s, vision="vpred"); M_lite = ok_grid(A, Vs, xy2, qx2)
+            A, Vs, xy2, qx2 = scene_lite(m, s, vision="vpred")
+            np.testing.assert_allclose(qx2, qx, rtol=0, atol=1e-4); M_lite = ok_grid(A, Vs, xy2, qx2)
             j = int(np.argmax(M_full.mean(0)))
             print(s, f"full36->6bins: acoustic {M_full[:, -1].mean()*100:.1f} vision {M_full[:, 0].mean()*100:.1f} fused(w={W[j]}) {M_full[:, j].mean()*100:.1f} | lite rolls: acoustic {M_lite[:, -1].mean()*100:.1f} vision {M_lite[:, 0].mean()*100:.1f} fused(same w) {M_lite[:, j].mean()*100:.1f}", flush=True)
         return
     res = {}; ref = None; (OUT / "lite_fused_perscene").mkdir(exist_ok=True)
     vision_dir = LITE / "vision_pred" if a.vision == "vpred" else LITE
     if a.bank_dir is not None:
-        val = json.loads((ROOT / "manifests/scene_splits_v1.json").read_text())["val"]
+        val = scene_ids("val")
         scenes = sorted(scene for scene in val if (a.bank_dir / scene / "bank_features.npz").is_file())
         if not scenes:
             p.error(f"No validation bank_features.npz files found under {a.bank_dir}")
         if not all((vision_dir / f"{scene}_{a.vision}.npz").is_file() for scene in scenes):
             p.error("Vision scores are missing for one or more furnished banks")
-    elif a.vision == "vpred":
-        scenes = sorted(json.loads((ROOT / "manifests/scene_splits_v1.json").read_text())["val"])
+    else:
+        scenes = sorted(scene_ids("val"))
         missing = [scene for scene in scenes if not all(path.is_file() for path in (
-            vision_dir / f"{scene}_vpred.npz", LITE / f"{scene}_env.npz", LITE / f"{scene}.npz"
+            vision_dir / f"{scene}_{a.vision}.npz", LITE / f"{scene}_env.npz", LITE / f"{scene}.npz"
         ))]
         if len(scenes) != 19 or missing:
-            p.error(f"Expected all 19 validation scenes for vpred. Missing: {missing}")
-    else:
-        scenes = [f.stem[:-4] for f in sorted(LITE.glob("*_vgt.npz")) if (LITE / f"{f.stem[:-4]}_env.npz").exists()]
+            p.error(f"Expected all 19 validation scenes for {a.vision}. Missing: {missing}")
     for spec in a.ckpts:
         name, path = spec.split("=", 1); m, mb = get_pair(path); per = {}
         for s in scenes:
@@ -121,7 +122,7 @@ def main():
             da = np.array([per[s][:, -1].mean() - ref[0][s][:, -1].mean() for s in per]); boot = da[rng.integers(0, len(da), (10000, len(da)))].mean(1)
             r["acoustic_delta"] = float(da.mean()); r["acoustic_scene_ci"] = [float(np.quantile(boot, .025)), float(np.quantile(boot, .975))]
         res[name] = r; print(name, json.dumps(r), flush=True)
-        np.savez(OUT / "lite_fused_perscene" / f"{name}{a.tag}.npz", **{s: v for s, v in per.items()})      # (q,|W|) ok-grids per scene for offline pairwise CIs
+        save_npz_atomic(OUT / "lite_fused_perscene" / f"{name}{a.tag}.npz", **{s: v for s, v in per.items()})      # (q,|W|) ok-grids per scene for offline pairwise CIs
     (OUT / f"lite_fused_eval{a.tag}.json").write_text(json.dumps(res, indent=2)); print("DONE", flush=True)
 
 

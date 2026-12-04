@@ -189,4 +189,5 @@ if __name__ == "__main__":
     p.add_argument("--lr", type=float, default=1e-3); p.add_argument("--wd", type=float, default=1e-3)
     p.add_argument("--hidden", type=int, default=32)
     p.add_argument("--form", choices=["residual", "candgate", "querygate"], default="candgate")
+    p.add_argument("--evaluate-test", action="store_true", required=True, help="Historical protocol, run only after a documented Go.")
     run(p.parse_args())

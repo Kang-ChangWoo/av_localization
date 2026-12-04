@@ -32,7 +32,8 @@ import torch.nn.functional as Fn
 from common import OUT, load_scene, metrics, paired_ci, scene_dirs
 from recover_rays import scene_windows
 
-EMB = OUT / "emb"
+import os
+EMB = OUT / os.environ.get("HSSD_EMB_DIR", "emb")      # H7: point at a fine-tuned encoder's embeddings
 dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 W_GRID = np.round(np.arange(0.0, 1.0001, 0.05), 2)
 
@@ -199,6 +200,11 @@ def best_fixed_w(model, scenes):
 
 
 # ----------------------------------------------------------------- train
+def seeded_model(seed, model_type, *args, **kwargs):
+    torch.manual_seed(seed)
+    return model_type(*args, **kwargs)
+
+
 def train(model, tr, va, mode, epochs, lr, wd, seed, select_w=False):
     torch.manual_seed(seed); np.random.seed(seed)
     params = [p for p in model.parameters() if p.requires_grad]
@@ -265,6 +271,7 @@ def main():
     p.add_argument("--tau", type=float, default=0.25)
     p.add_argument("--trainval-rays", choices=["true", "recovered"], default="recovered",
                    help="test always uses recovered rays (the frozen test depth is not on this machine)")
+    p.add_argument("--evaluate-test", action="store_true", required=True, help="Historical protocol, run only after a documented Go.")
     a = p.parse_args()
     RAY_SOURCE["train"] = RAY_SOURCE["val"] = a.trainval_rays
     global LOSS, TAU
@@ -291,7 +298,7 @@ def main():
         runs = []
         for seed in a.seeds:
             print(name, "seed", seed, flush=True)
-            model = Fusion(w0, audio, vision, gate).to(dev)
+            model = seeded_model(seed, Fusion, w0, audio, vision, gate).to(dev)
             info = train(model, tr, va, obj, a.epochs, a.lr, a.wd, seed, select_w=(obj != "fusion"))
             m, e = evaluate(te, predict(model, te, w=info["w"]) if obj != "fusion" else predict(model, te))
             base = e_fixv if vision else e_fix

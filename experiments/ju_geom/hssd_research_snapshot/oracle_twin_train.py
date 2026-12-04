@@ -6,14 +6,13 @@ by pose). CPU."""
 from __future__ import annotations
 
 import json, sys
-from pathlib import Path
 
 import numpy as np
 import torch
 
 torch.set_num_threads(8)
-JU = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(JU / "code"), str(JU / "hssd_research")]
+from hssd_paths import JU
+sys.path.insert(0, str(JU / "code"))
 from acoustic_branch.evaluation import standardized
 from common import OUT, V1, load_scene, scene_dirs
 

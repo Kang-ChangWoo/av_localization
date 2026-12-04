@@ -14,7 +14,7 @@ import zipfile
 
 import numpy as np
 
-JU = Path(__file__).resolve().parents[1]
+from hssd_paths import JU
 ROOT = JU / "workspace" / "hssd_root"
 V1 = ROOT / "ReliabilityFusion" / "pilots" / "v1"
 OUT = JU / "outputs" / "hssd_research"
@@ -31,6 +31,64 @@ def save_npz_atomic(path, **arrays):
         if invalid_entry is not None:
             raise OSError(f"Invalid array {invalid_entry} in {temporary}")
     temporary.replace(path)
+
+
+def scene_ids(split):
+    return json.loads((ROOT / "manifests/scene_splits_v1.json").read_text())[split]
+
+
+def require_scenes(split, scenes):
+    unexpected = sorted(set(scenes) - set(scene_ids(split)))
+    if unexpected:
+        raise ValueError(f"Scenes outside the {split} split: {unexpected}")
+
+
+def query_pose_indices(truth, xyz, yaw):
+    """Match ordered or filtered feature rows to score-cache poses, with wrapped yaw."""
+    truth = np.asarray(truth)
+    xy = np.asarray(xyz)[:, [0, 2]]
+    yaw = np.asarray(yaw)
+    if len(truth) == len(xy) == len(yaw):
+        dyaw = (truth[:, 2] - yaw + 180) % 360 - 180
+        if np.allclose(truth[:, :2], xy, rtol=0, atol=1e-4) and np.all(np.abs(dyaw) <= 1e-4):
+            return np.arange(len(xy))
+    if len(xy) != len(yaw):
+        raise ValueError("Query position and yaw counts differ")
+    indices = []
+    for position, heading in zip(xy, yaw):
+        dyaw = (truth[:, 2] - heading + 180) % 360 - 180
+        match = np.flatnonzero(np.all(np.abs(truth[:, :2] - position) <= 1e-4, axis=1) & (np.abs(dyaw) <= 1e-4))
+        if len(match) != 1:
+            raise ValueError(f"Expected one cache query for pose {position} / {heading}, found {len(match)}")
+        indices.append(match[0])
+    if len(set(indices)) != len(indices):
+        raise ValueError("Multiple feature rows match the same cache query")
+    return np.array(indices, dtype=int)
+
+
+def require_query_order(truth, xyz, yaw):
+    indices = query_pose_indices(truth, xyz, yaw)
+    if not np.array_equal(indices, np.arange(len(truth))):
+        raise ValueError("Query poses are missing or out of order relative to the score cache")
+
+
+def cluster_delta_ci(deltas, counts, boot=10000, seed=0):
+    """Paired scene bootstrap for a query-pooled difference, using scene totals."""
+    deltas, counts = np.asarray(deltas), np.asarray(counts)
+    if deltas.shape != counts.shape or deltas.ndim != 1 or not len(counts) or np.any(counts <= 0):
+        raise ValueError("Expected one mean difference and a positive query count per scene")
+    rng = np.random.default_rng(seed)
+    draw = rng.integers(0, len(counts), (boot, len(counts)))
+    estimates = (deltas * counts)[draw].sum(1) / counts[draw].sum(1)
+    return np.quantile(estimates, [.025, .975]).tolist()
+
+
+def paired_scene_ci(a_ok, b_ok, scenes, reference_scenes):
+    if not np.array_equal(scenes, reference_scenes) or np.shape(a_ok) != np.shape(b_ok) or np.shape(a_ok) != np.shape(scenes):
+        raise ValueError("The paired comparisons must use the same ordered query scenes")
+    _, scene_index, counts = np.unique(scenes, return_inverse=True, return_counts=True)
+    differences = np.asarray(a_ok, float) - np.asarray(b_ok, float)
+    return cluster_delta_ci(np.bincount(scene_index, weights=differences) / counts, counts)
 
 
 def scene_dirs(split):

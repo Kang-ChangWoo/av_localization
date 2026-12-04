@@ -8,16 +8,15 @@ from __future__ import annotations
 
 import json, sys, time
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
 import numpy as np
 import torch
 
 torch.set_num_threads(16)
-JU = Path(__file__).resolve().parents[1]
+from hssd_paths import JU
 ROOT = JU / "workspace" / "hssd_root"
 SNAP = ROOT / "AcousticContrastive/tools/full_dense_val/ccc4a5b23d16a997"
-sys.path.insert(0, str(SNAP)); sys.path.insert(1, str(JU / "hssd_research"))
+sys.path.insert(0, str(SNAP))
 from acoustic_branch.features import extract, roll_features
 from acoustic_branch.envelope_cache import extract as env_extract
 from acoustic_branch.contracts import recipe

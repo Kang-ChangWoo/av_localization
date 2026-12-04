@@ -156,6 +156,7 @@ def runtime_env():
 
 def render(schedule, registry, workers):
     # The production supervisor uses sys.executable for its isolated worker processes.
+    sys.dont_write_bytecode = True
     sys.path.insert(0, str(TOOLS.resolve(strict=True)))
     from hssd_positive_pairs import furnished_registry, immutable_json
     from hssd_rir_supervisor import supervise_tasks
@@ -199,7 +200,8 @@ def main():
         parser.error("The production supervisor requires taskset.")
     settings = runtime_env()
     # Start the launcher under the same runtime and library settings as its production children.
-    if args.execute and Path(sys.executable).resolve() != RUNTIME.resolve():
+    if args.execute and (Path(sys.executable).resolve() != RUNTIME.resolve()
+                         or any(os.environ.get(key) != value for key, value in settings.items())):
         os.execve(str(RUNTIME), [str(RUNTIME), "-u", str(Path(__file__).resolve()), *sys.argv[1:]], settings)
 
     paths = scene_paths(args.scene)
@@ -221,7 +223,7 @@ def main():
     print(f"Output={paths.dest} | first RIR={record_path(paths.dest, schedule['positions'][0]['pose_id'], args.scene)}")
     print(f"Runtime={RUNTIME} | Habitat-Sim={probe.stdout.strip()} | AudioSensorSpec verified")
     print(f"Production supervisor={(TOOLS / 'hssd_rir_supervisor.py').resolve()}")
-    command = [sys.executable, str(Path(__file__).relative_to(JU)), "--execute", "--workers", str(args.workers),
+    command = [sys.executable, os.path.relpath(Path(__file__).resolve(), JU), "--execute", "--workers", str(args.workers),
                "--scene", args.scene]
     print("After approval from the project directory: " + shlex.join(command))
 
