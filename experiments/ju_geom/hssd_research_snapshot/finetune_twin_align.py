@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Cycle 13: fine-tune the colleague encoder on (furnished query, floorplan twin) pairs of 116 train scenes.
+
+Arms (same init = colleague best.pt, same batches, same seed; the ONLY difference is the alignment term):
+  control : in-scene softmax contrastive, query -> twins of the batch; positive set = twins within 0.5 m and 15 deg
+  twin    : control + lambda * (1 - cos(q_i, twin_i))   (explicit furniture-invariance pull toward the own twin)
+Logs loss parts and parameter drift per epoch; saves ep{k}.pt under outputs/hssd_research/colleague_ft/<arm>_s<seed>/.
+CPU (encoder is small): ~4 min/epoch at 61k pairs.
+"""
+from __future__ import annotations
+
+import argparse, json, sys, time
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+torch.set_num_threads(24)
+JU = Path(__file__).resolve().parents[1]
+ROOT = JU / "workspace" / "hssd_root"
+SNAP = ROOT / "AcousticContrastive/tools/full_dense_val/ccc4a5b23d16a997"
+sys.path.insert(0, str(SNAP)); sys.path.insert(1, str(JU / "hssd_research"))
+from common import OUT
+from colleague_encoder_eval import load_model
+
+FEAT = OUT / "twin_pairs_feat" / "train_all"
+
+
+def load_scenes():
+    sc = {}
+    for f in sorted(FEAT.glob("*.npz")):
+        d = np.load(f); sc[f.stem] = {k: torch.tensor(d[k]).half() if d[k].dtype == np.float32 and k[0] in "ECN" else torch.tensor(d[k]) for k in d.files}
+    return sc
+
+
+def posset_loss(q, t, xyz, yaw, tau):
+    q = F.normalize(q, dim=-1); t = F.normalize(t, dim=-1); logits = q @ t.T / tau
+    d = torch.cdist(xyz, xyz); dy = (yaw[:, None] - yaw[None, :] + 180) % 360 - 180
+    pos = (d < 0.5) & (dy.abs() < 15)
+    return -(torch.logsumexp(logits.masked_fill(~pos, -1e9), 1) - torch.logsumexp(logits, 1)).mean()
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--arm", choices=["control", "twin"], required=True); p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--epochs", type=int, default=4); p.add_argument("--lr", type=float, default=1e-4); p.add_argument("--tau", type=float, default=0.1)
+    p.add_argument("--lam", type=float, default=1.0); p.add_argument("--bs", type=int, default=256)
+    a = p.parse_args(); torch.manual_seed(a.seed); rng = np.random.default_rng(a.seed)
+    out = OUT / "colleague_ft" / f"{a.arm}_s{a.seed}"; out.mkdir(parents=True, exist_ok=True)
+    model = load_model().train(); p0 = torch.cat([q.detach().flatten() for q in model.parameters()]).clone()
+    opt = torch.optim.Adam(model.parameters(), lr=a.lr); sc = load_scenes(); names = sorted(sc)
+    print("scenes", len(sc), "pairs", sum(len(v["E_o"]) for v in sc.values()), flush=True); hist = []
+    for ep in range(1, a.epochs + 1):
+        t0 = time.time(); tot = {"con": 0.0, "align": 0.0, "n": 0}
+        for s in rng.permutation(names):
+            v = sc[s]; n = len(v["E_o"]); perm = rng.permutation(n)
+            for k in range(0, n, a.bs):
+                b = torch.tensor(perm[k:k + a.bs])
+                if len(b) < 16:
+                    continue
+                q = model(v["E_o"][b].float(), v["C_o"][b].float(), v["N_o"][b].float()); t = model(v["E_t"][b].float(), v["C_t"][b].float(), v["N_t"][b].float())
+                xyz = v["xyz"][b][:, [0, 2]].float(); yaw = v["yaw"][b].float()
+                con = posset_loss(q, t, xyz, yaw, a.tau); align = (1 - F.cosine_similarity(q, t)).mean()
+                loss = con + (a.lam * align if a.arm == "twin" else 0.0)
+                opt.zero_grad(); loss.backward(); opt.step()
+                tot["con"] += float(con) * len(b); tot["align"] += float(align) * len(b); tot["n"] += len(b)
+        drift = float((torch.cat([q.detach().flatten() for q in model.parameters()]) - p0).norm())
+        rec = dict(epoch=ep, con=tot["con"] / tot["n"], align_cos_gap=tot["align"] / tot["n"], param_drift=drift, seconds=time.time() - t0); hist.append(rec)
+        torch.save({"model": model.state_dict(), "epoch": ep, "arm": a.arm, "args": vars(a)}, out / f"ep{ep}.pt")
+        (out / "history.json").write_text(json.dumps(hist, indent=1)); print(a.arm, json.dumps(rec), flush=True)
+    print("DONE", flush=True)
+
+
+if __name__ == "__main__":
+    main()
