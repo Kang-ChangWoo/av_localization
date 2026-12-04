@@ -35,3 +35,16 @@
 - 사이클 7 마무리: 두 arm 6 epoch 완료 → best 체크포인트를 19 lite로 재판정 → **test 3 scene 1회**(acoustic 단독, fused; w는 val 3 scene에서 선택).
 - **H6**: 116 scene + p2000000+ 밀집 bank(scene당 ≤6,000 파일, 추출 진행 중 51/116)를 negative로 추가. 기준(19 lite, many116 best 대비): ≥+2 Go, +0.5~+2 Pivot, ≤+0.5 Kill(negative 밀도 포화).
 - **H7**(H6 뒤): 새 encoder 위에서 고정 w 재선택 vs 쿼리 gate 재시험(사이클 0의 gate 실패가 "acoustic 신뢰도 신호 부재" 때문이었다면 이제 바뀔 수 있음). 기준: val 3 scene fused ≥ +1.5 이고 19 lite와 무관(acoustic 단독 평가이므로) → test 1회.
+
+### 진행 메모 (2026-12-04 02:50 KST)
+- 처치 arm epoch 2: acoustic 49.2, fused **80.2**, 원거리 혼동 27.8% (상한 81.2까지 1.0 pt). 대조 arm은 epoch 2~4에서 acoustic 47.9~48.1, fused 78.2~79.0으로 정체.
+- 밀집 bank 추출 116/116 완료(오류 0). **H6 arm 시작**: 116 scene, positive bank + 밀집 p2000000+ 배열 scene당 ≤2,000개 추가(RAM 제약으로 float16 적재), step당 negative 512개는 동일(더 큰 pool에서 표본). 기준은 위 H6 항목(19 lite, many116 best 대비 ≥+2 Go / +0.5~+2 Pivot / ≤+0.5 Kill). GPU는 여전히 전부 사용 중(2 h 유휴 카드 없음) → CPU.
+
+### 19 scene lite 재판정, best 체크포인트 (2026-12-04 03:40 KST)
+| encoder (val 3 scene 선택) | lite macro R@1m | Δ vs 고정 [scene-cluster CI] | 개선 scene | >5 m |
+|---|---|---|---|---|
+| 고정 | 21.4 | — | — | 43.7% |
+| 116 scene, negative 7개, best ep 3 | 36.1 | +14.7 [+12.7, +16.9] | 19/19 | 34.3% |
+| **116 scene, 다수 negative, best ep 2** | **39.1** | **+17.7 [+14.7, +20.7]** | 19/19 | **31.3%** |
+- 대조 arm은 6 epoch 종료(best ep 3; 이후 완만한 하락). 처치 arm은 ep 3~4에서 ep 2 아래(acoustic 48.0~48.5, fused 79.3~79.8)로 과적합 시작 → ep 2가 best로 확정될 가능성이 큼.
+- negative 수의 순효과(데이터 규모 고정): lite macro +3.0, val acoustic +1.1, val fused +2.0, 원거리 혼동 −3.5 pt.

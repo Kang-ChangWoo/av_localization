@@ -30,11 +30,14 @@ from common import OUT, ROOT, V1
 from train_encoder_inscene import val_eval
 
 FEAT = OUT / "dense_feat" / "train"
+EXTRA_FP = None      # second FP folder (dense p2000000+ banks) merged in as additional in-scene negatives
+EXTRA_CAP = 2000
 
 
-def load_role(scene, role):
+def load_role(scene, role, root=None):
+    root = root or FEAT
     E, C, xyz, yaw, path = [], [], [], [], []
-    for f in sorted((FEAT / scene / role).glob("shard_*.npz")):
+    for f in sorted((root / scene / role).glob("shard_*.npz")):
         z = np.load(f, allow_pickle=True); v = z["valid"]
         E.append(z["energy"][v]); C.append(z["coherence"][v]); xyz.append(z["xyz"][v]); yaw.append(z["base_yaw"][v]); path += list(z["path"][v])
     if not E:
@@ -50,6 +53,15 @@ def build(scenes, min_bank=40):
         fp, ob = load_role(s, "FP"), load_role(s, "Observed")
         if fp is None or ob is None or len(fp["E"]) < min_bank:
             continue
+        if EXTRA_FP is not None and (EXTRA_FP / s / "FP" / "index.json").exists():
+            ex = load_role(s, "FP", EXTRA_FP)
+            if ex is not None:
+                have = set(fp["path"]); keep = np.array([p not in have for p in ex["path"]])
+                if keep.sum() > EXTRA_CAP:
+                    pick = np.zeros(len(keep), bool); pick[np.random.default_rng(0).choice(np.nonzero(keep)[0], EXTRA_CAP, replace=False)] = True; keep = pick
+                for k in ("E", "C", "xyz", "yaw"):
+                    fp[k] = np.concatenate([fp[k], ex[k][keep]])
+                fp["path"] = fp["path"] + [p for p, kk in zip(ex["path"], keep) if kk]
         sched = json.loads((ROOT / f"RIR/manifests/positive_pairs_v1/schedules/train/{s}.json").read_text())["queries"]
         fidx = {p: i for i, p in enumerate(fp["path"])}; oidx = {p: i for i, p in enumerate(ob["path"])}
         Q = []
@@ -62,7 +74,7 @@ def build(scenes, min_bank=40):
                 Q.append(dict(E=e, C=c, pos=j, roll=q["channel_roll"], xyz=np.array(q["centre_xyz_m"]), yaw=q["world_yaw_deg"]))
         if len(Q) < 8:
             continue
-        banks[s] = dict(E=torch.tensor(fp["E"].astype(np.float32)), C=torch.tensor(fp["C"].astype(np.float32)), xyz=fp["xyz"], yaw=fp["yaw"], queries=Q)
+        banks[s] = dict(E=torch.tensor(fp["E"]), C=torch.tensor(fp["C"]), xyz=fp["xyz"], yaw=fp["yaw"], queries=Q)   # float16 in RAM
     print("scenes", len(banks), "bank arrays", sum(len(b["E"]) for b in banks.values()), "queries", sum(len(b["queries"]) for b in banks.values()), flush=True)
     return banks
 
@@ -72,10 +84,15 @@ def main():
     p.add_argument("--epochs", type=int, default=6); p.add_argument("--batch", type=int, default=32); p.add_argument("--bank", type=int, default=512)
     p.add_argument("--lr", type=float, default=1e-4); p.add_argument("--tau", type=float, default=0.07); p.add_argument("--seed", type=int, default=0)
     p.add_argument("--scenes", nargs="*", default=None); p.add_argument("--tag", default="scaled")
+    p.add_argument("--extra-fp-dir", default=None, help="e.g. dense_feat_full: merge dense p2000000+ bank arrays as extra negatives")
+    p.add_argument("--extra-cap", type=int, default=2000)
     p.add_argument("--negatives", type=int, default=None,
                    help="control: per-query random in-scene negatives (e.g. 7 -> 8-way) instead of the shared many-negative bank")
     a = p.parse_args()
     torch.manual_seed(a.seed); rng = np.random.default_rng(a.seed)
+    global EXTRA_FP, EXTRA_CAP
+    if a.extra_fp_dir:
+        EXTRA_FP = OUT / a.extra_fp_dir / "train"; EXTRA_CAP = a.extra_cap
     cfg = read(V1 / "config.json"); index = read(V1 / "bank_index.json"); ready = read(V1 / "ready.json")
     st = torch.load(ROOT / cfg["acoustic_checkpoint"], map_location="cpu", weights_only=False)
     model = AcousticEncoder(**cfg["acoustic_model"]); model.load_state_dict(st["model"])
@@ -99,7 +116,7 @@ def main():
                 take = rng.choice(pool, min(a.bank - len(pos), len(pool)), replace=False) if len(pool) else np.array([], int)
             sel = np.concatenate([pos, take]).astype(int)
             # bank features are in the base frame; roll each by the query's roll so positive and query share a frame
-            Eb, Cb = b["E"][sel], b["C"][sel]
+            Eb, Cb = b["E"][sel].float(), b["C"][sel].float()
             rolls = np.array([q["roll"] for q in qs])
             logits = []
             for r in np.unique(rolls):
