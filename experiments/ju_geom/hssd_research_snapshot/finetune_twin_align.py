@@ -45,10 +45,15 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--arm", choices=["control", "twin"], required=True); p.add_argument("--seed", type=int, default=0)
     p.add_argument("--epochs", type=int, default=4); p.add_argument("--lr", type=float, default=1e-4); p.add_argument("--tau", type=float, default=0.1)
-    p.add_argument("--lam", type=float, default=1.0); p.add_argument("--bs", type=int, default=256)
+    p.add_argument("--lam", type=float, default=1.0); p.add_argument("--bs", type=int, default=256); p.add_argument("--device", default="cpu"); p.add_argument("--init", choices=["colleague", "scratch"], default="colleague")
     a = p.parse_args(); torch.manual_seed(a.seed); rng = np.random.default_rng(a.seed)
-    out = OUT / "colleague_ft" / f"{a.arm}_s{a.seed}"; out.mkdir(parents=True, exist_ok=True)
-    model = load_model().train(); p0 = torch.cat([q.detach().flatten() for q in model.parameters()]).clone()
+    out = OUT / "colleague_ft" / f"{a.arm}{'_scratch' if a.init == 'scratch' else ''}_s{a.seed}"; out.mkdir(parents=True, exist_ok=True)
+    dev = torch.device(a.device); model = load_model()
+    if a.init == "scratch":
+        for mod in model.modules():
+            if hasattr(mod, "reset_parameters"):
+                mod.reset_parameters()
+    model = model.train().to(dev); p0 = torch.cat([q.detach().flatten() for q in model.parameters()]).clone()
     opt = torch.optim.Adam(model.parameters(), lr=a.lr); sc = load_scenes(); names = sorted(sc)
     print("scenes", len(sc), "pairs", sum(len(v["E_o"]) for v in sc.values()), flush=True); hist = []
     for ep in range(1, a.epochs + 1):
@@ -59,15 +64,15 @@ def main():
                 b = torch.tensor(perm[k:k + a.bs])
                 if len(b) < 16:
                     continue
-                q = model(v["E_o"][b].float(), v["C_o"][b].float(), v["N_o"][b].float()); t = model(v["E_t"][b].float(), v["C_t"][b].float(), v["N_t"][b].float())
-                xyz = v["xyz"][b][:, [0, 2]].float(); yaw = v["yaw"][b].float()
+                q = model(v["E_o"][b].float().to(dev), v["C_o"][b].float().to(dev), v["N_o"][b].float().to(dev)); t = model(v["E_t"][b].float().to(dev), v["C_t"][b].float().to(dev), v["N_t"][b].float().to(dev))
+                xyz = v["xyz"][b][:, [0, 2]].float().to(dev); yaw = v["yaw"][b].float().to(dev)
                 con = posset_loss(q, t, xyz, yaw, a.tau); align = (1 - F.cosine_similarity(q, t)).mean()
                 loss = con + (a.lam * align if a.arm == "twin" else 0.0)
                 opt.zero_grad(); loss.backward(); opt.step()
                 tot["con"] += float(con) * len(b); tot["align"] += float(align) * len(b); tot["n"] += len(b)
         drift = float((torch.cat([q.detach().flatten() for q in model.parameters()]) - p0).norm())
         rec = dict(epoch=ep, con=tot["con"] / tot["n"], align_cos_gap=tot["align"] / tot["n"], param_drift=drift, seconds=time.time() - t0); hist.append(rec)
-        torch.save({"model": model.state_dict(), "epoch": ep, "arm": a.arm, "args": vars(a)}, out / f"ep{ep}.pt")
+        torch.save({"model": {k: v.cpu() for k, v in model.state_dict().items()}, "epoch": ep, "arm": a.arm, "args": vars(a)}, out / f"ep{ep}.pt")
         (out / "history.json").write_text(json.dumps(hist, indent=1)); print(a.arm, json.dumps(rec), flush=True)
     print("DONE", flush=True)
 

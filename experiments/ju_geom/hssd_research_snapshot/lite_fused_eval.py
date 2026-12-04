@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Cycle 14: FUSED localisation on the 19-scene lite val protocol.
+
+Acoustic: colleague-format encoder (original or fine-tuned ckpt) on the lite bank (base-000 record x 6 rolls = yaws
+0,60,...,300 deg) and the rolled Observed queries. Vision: GT-ray proxy scores (<scene>_vgt.npz; moderately optimistic,
++8 pt vision-only vs predicted rays on the pilot scenes) at the same 6 yaw bins. Fusion = z-scored linear sum over
+(cells x 6), w on a grid; the reported w is the macro-best over the 19 scenes (this is val). Scene-cluster bootstrap CI
+of the fused macro delta vs the first (reference) ckpt.
+--check: consistency of the 6-heading lite path against the pilot full protocol on the 3 pilot scenes
+(full 36-heading embeddings restricted to the 6 bins + predicted vision at those bins  vs  lite rolls + predicted vision)."""
+from __future__ import annotations
+
+import argparse, json, sys
+from pathlib import Path
+
+import numpy as np
+import torch
+
+torch.set_num_threads(24)
+JU = Path(__file__).resolve().parents[1]
+ROOT = JU / "workspace" / "hssd_root"
+SNAP = ROOT / "AcousticContrastive/tools/full_dense_val/ccc4a5b23d16a997"
+sys.path.insert(0, str(SNAP)); sys.path.insert(1, str(JU / "hssd_research")); sys.path.insert(2, str(JU / "code"))
+from acoustic_branch.features import roll_features
+from common import OUT, V1, load_scene
+from eval_colleague_ckpt import get_model, enc, rolled
+
+LITE = OUT / "lite_val"; W = np.round(np.arange(0, 1.0001, 0.05), 2); YAWBINS = np.array([0, 6, 12, 18, 24, 30])   # roll r -> yaw 60r -> bin 6r
+
+
+def z(x):
+    x = x.reshape(len(x), -1).astype(np.float32); return (x - x.mean(1, keepdims=True)) / (x.std(1, keepdims=True) + 1e-6)
+
+
+def scene_lite(m, s, vision="vgt"):
+    d = np.load(LITE / f"{s}.npz"); n = np.load(LITE / f"{s}_env.npz"); v = np.load(LITE / f"{s}_{vision}.npz")
+    bv = d["valid"] & n["valid"]; qv = d["q_valid"] & n["q_valid"] & v["valid"]
+    E, C, N = d["energy"][bv], d["coherence"][bv], n["envelope"][bv]
+    bank = np.stack([enc(m, *rolled(E, C, N, r)) for r in range(6)], 1)                      # (cells,6,D)
+    q = enc(m, d["q_energy"][qv], d["q_coherence"][qv], n["q_envelope"][qv])
+    A = np.einsum("chd,qd->qch", bank, q)                                                   # (q,cells,6)
+    Vs = v["scores"][qv][:, bv][:, :, YAWBINS]                                              # (q,cells,6)
+    xy = d["xyz"][bv][:, [0, 2]]; qx = d["q_xyz"][qv][:, [0, 2]]
+    return A, Vs, xy, qx
+
+
+def ok_grid(A, Vs, xy, qx):
+    za, zv = z(A), z(Vs); out = []
+    for w in W:
+        best = ((1 - w) * zv + w * za).argmax(1) // 6; out.append(np.linalg.norm(xy[best] - qx, axis=1) <= 1.0)
+    return np.array(out).T                                                                  # (q, |W|)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__); p.add_argument("--ckpts", nargs="+", default=["colleague=colleague"]); p.add_argument("--tag", default="")
+    p.add_argument("--check", action="store_true"); a = p.parse_args()
+    if a.check:
+        m = get_model("colleague")
+        for e in json.loads((V1 / "bank_index.json").read_text())["scenes"]:
+            if e["split"] != "val":
+                continue
+            s = e["scene_id"]; d = load_scene(V1 / "score_cache" / "val" / s); cand = np.load(OUT / "emb_colleague" / "val" / f"{s}_cand.npy"); obs = np.load(OUT / "emb_colleague" / "val" / f"{s}_obs.npy")
+            xy = np.asarray(d["xy"]); qx = np.asarray(d["truth"])[:, :2]
+            A_full = np.einsum("cyd,qd->qcy", cand[:, YAWBINS], obs); V_full = np.stack([np.asarray(d["scores"][i, 0])[:, YAWBINS] for i in range(len(obs))])
+            M_full = ok_grid(A_full, V_full, xy, qx)
+            A, Vs, xy2, qx2 = scene_lite(m, s, vision="vpred"); M_lite = ok_grid(A, Vs, xy2, qx2)
+            j = int(np.argmax(M_full.mean(0)))
+            print(s, f"full36->6bins: acoustic {M_full[:, -1].mean()*100:.1f} vision {M_full[:, 0].mean()*100:.1f} fused(w={W[j]}) {M_full[:, j].mean()*100:.1f} | lite rolls: acoustic {M_lite[:, -1].mean()*100:.1f} vision {M_lite[:, 0].mean()*100:.1f} fused(same w) {M_lite[:, j].mean()*100:.1f}", flush=True)
+        return
+    res = {}; ref = None; (OUT / "lite_fused_perscene").mkdir(exist_ok=True)
+    for spec in a.ckpts:
+        name, path = spec.split("=", 1); m = get_model(path); per = {}
+        for f in sorted(LITE.glob("*_vgt.npz")):
+            s = f.stem[:-4]
+            if not (LITE / f"{s}_env.npz").exists():
+                continue
+            per[s] = ok_grid(*scene_lite(m, s))
+        macro = np.mean([v.mean(0) for v in per.values()], 0); j = int(np.argmax(macro))
+        r = dict(n_scenes=len(per), acoustic_macro=float(macro[-1]), vision_macro=float(macro[0]), fused_best_w=float(W[j]), fused_macro=float(macro[j]), fused_w015=float(macro[3]),
+                 per_scene_fused={s: float(v[:, j].mean()) for s, v in per.items()})
+        if ref is None:
+            ref = (per, j)
+        else:
+            jj = ref[1]; deltas = np.array([per[s][:, jj].mean() - ref[0][s][:, jj].mean() for s in per]); rng = np.random.default_rng(0)
+            boot = deltas[rng.integers(0, len(deltas), (10000, len(deltas)))].mean(1)
+            r["fused_delta_at_ref_w"] = float(deltas.mean()); r["fused_scene_ci"] = [float(np.quantile(boot, .025)), float(np.quantile(boot, .975))]; r["scenes_improved"] = int((deltas > 0).sum())
+            da = np.array([per[s][:, -1].mean() - ref[0][s][:, -1].mean() for s in per]); boot = da[rng.integers(0, len(da), (10000, len(da)))].mean(1)
+            r["acoustic_delta"] = float(da.mean()); r["acoustic_scene_ci"] = [float(np.quantile(boot, .025)), float(np.quantile(boot, .975))]
+        res[name] = r; print(name, json.dumps(r), flush=True)
+        np.savez(OUT / "lite_fused_perscene" / f"{name}{a.tag}.npz", **{s: v for s, v in per.items()})      # (q,|W|) ok-grids per scene for offline pairwise CIs
+    (OUT / f"lite_fused_eval{a.tag}.json").write_text(json.dumps(res, indent=2)); print("DONE", flush=True)
+
+
+if __name__ == "__main__":
+    main()

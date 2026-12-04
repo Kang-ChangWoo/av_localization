@@ -38,7 +38,10 @@ def enc(m, E, C, N, bs=1024):
 
 
 def rolled(E, C, N, r):
-    e, c = roll_features(E.astype(np.float32), C.astype(np.float32), r); return e, c, np.roll(N.astype(np.float32), r, axis=1)
+    """channel roll r on BATCHED arrays: mic axis is 1 for E (n,6,F,T) and N (n,6,252), pair axis 2 for C (n,2,6,2,F).
+    (roll_features rolls axis 0/1 and is for single samples; applying it to a batch rolled the batch axis — found by the
+    cycle-14 consistency check.)"""
+    return np.roll(E.astype(np.float32), r, axis=1), np.roll(C.astype(np.float32), r, axis=2), np.roll(N.astype(np.float32), r, axis=1)
 
 
 def val3(m):
@@ -59,7 +62,7 @@ def val3(m):
 def lite19(m):
     rows = {}
     for f in sorted((OUT / "lite_val").glob("*.npz")):
-        if f.stem.endswith("_env"):
+        if f.stem.endswith(("_env", "_vgt", "_vpred")):
             continue
         s = f.stem; d = np.load(f); n = np.load(OUT / "lite_val" / f"{s}_env.npz")
         v = d["valid"] & n["valid"]; E, C, N, xyz = d["energy"][v], d["coherence"][v], n["envelope"][v], d["xyz"][v][:, [0, 2]]
