@@ -1,4 +1,4 @@
-WIN: 0 | Cycle 18 furnished bank oracle 사전등록, Changwoo 승인 대기 | src: outputs/hssd_research/furnished_bank/108736737_177263406/eval.json
+WIN: 1 | Cycle 18 furnished bank +18.97 pt, Go | src: av_localization/experiments/ju_geom/results/furnished_bank_cycle18.json
 # Cycle 18 · Furnished bank oracle
 
 ## 가설과 고정 설계
@@ -39,3 +39,16 @@ WIN: 0 | Cycle 18 furnished bank oracle 사전등록, Changwoo 승인 대기 | s
 /opt/conda/envs/shared_audio/bin/python hssd_research/render_furnished_bank.py --execute --workers 8
 /opt/conda/envs/shared_audio/bin/python hssd_research/furnished_bank_eval.py
 ```
+
+## 관측 결과
+
+| Encoder | (a) % | (b) % | (c) % | (d) % | Δ observed pt [95% CI] | Δ reverse pt [95% CI] |
+|---|---:|---:|---:|---:|---:|---:|
+| colleague | 56.62 | 75.59 | 71.03 | 56.47 | +18.97 [+15.00, +23.09] | -14.56 [-18.68, -10.59] |
+| twin_s0_ep4 | 57.06 | 76.91 | 71.03 | 56.03 | +19.85 [+15.88, +23.82] | -15.00 [-18.97, -10.88] |
+
+- 배운 점은 3,961개 셀과 680개 동일 질의에서 동료 encoder의 (b)−(a)가 **+18.97 pt**, 95% paired query CI **[+15.00, +23.09] pt**, (c)−(a) 대비 회복 비율 **131.6%**라는 점이다.
+- 관측 질의의 가구 일치 bank 가설에 사전등록 기준을 적용한 결과는 **Go**이다.
+- 음성 대조의 관측치는 (d)−(c) **-14.56 pt**다. 사전 예측은 음수였다.
+- 남은 불확실성은 scene 간 재현성과 canonical extrusion을 native stage로 바꾼 효과다.
+- 투자 판정은 **Go**이다. Changwoo에게 추가 val scene 2개와 fused 평가를 요청한다.

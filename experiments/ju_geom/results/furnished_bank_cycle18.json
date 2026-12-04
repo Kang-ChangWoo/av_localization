@@ -1,0 +1,54 @@
+{
+  "scene_id": "108736737_177263406",
+  "split": "val",
+  "cells": 3961,
+  "render_schedule_sha256": "1752559220850f37042c30f18e621b41236bd02c96476eb75762cd8bccc83c95",
+  "primary_encoder": "colleague",
+  "decision": "Go",
+  "encoders": {
+    "colleague": {
+      "acoustic_R1m": {
+        "a_observed_floorplan": 0.5661764705882353,
+        "b_observed_furnished": 0.7558823529411764,
+        "c_twin_floorplan": 0.7102941176470589,
+        "d_twin_furnished": 0.5647058823529412
+      },
+      "observed_b_minus_a": 0.18970588235294117,
+      "observed_paired_query_ci95": [
+        0.15,
+        0.23088235294117648
+      ],
+      "twin_gap_c_minus_a": 0.14411764705882352,
+      "fraction_of_twin_gap_recovered": 1.316326530612245,
+      "reverse_d_minus_c": -0.14558823529411766,
+      "reverse_paired_query_ci95": [
+        -0.18676470588235294,
+        -0.10588235294117647
+      ],
+      "delta_rule": "Go",
+      "queries": 680
+    },
+    "twin_s0_ep4": {
+      "acoustic_R1m": {
+        "a_observed_floorplan": 0.5705882352941176,
+        "b_observed_furnished": 0.7691176470588236,
+        "c_twin_floorplan": 0.7102941176470589,
+        "d_twin_furnished": 0.5602941176470588
+      },
+      "observed_b_minus_a": 0.19852941176470587,
+      "observed_paired_query_ci95": [
+        0.1588235294117647,
+        0.23823529411764705
+      ],
+      "twin_gap_c_minus_a": 0.13970588235294118,
+      "fraction_of_twin_gap_recovered": 1.4210526315789473,
+      "reverse_d_minus_c": -0.15,
+      "reverse_paired_query_ci95": [
+        -0.18970588235294117,
+        -0.10882352941176471
+      ],
+      "delta_rule": "Go",
+      "queries": 680
+    }
+  }
+}
