@@ -25,6 +25,9 @@ SOURCE = ROOT / "source/hssd-hab"
 SPLITS = ROOT / "manifests/scene_splits_v1.json"
 SCHEDULE_NAME = "schedule.json"
 WORKERS, CHUNK, THREADS = 8, 64, 2
+FULL_BASES = tuple(range(0, 60, 10))
+FULL_CHUNK = 16
+FULL_BANK_LOCAL = Path("/root/local1/changwoo/av_localization_ju/furnished_bank_full")
 RUNTIME = Path("/root/local1/changwoo/web2echo/ops/standby_n1/envhome/miniconda3/envs/ss_v2/bin/python")
 LIBSTDCXX = Path("/usr/lib/x86_64-linux-gnu/libstdc++.so.6")
 
@@ -38,12 +41,12 @@ class ScenePaths:
     registry: Path
 
 
-def scene_paths(scene):
+def scene_paths(scene, *, full=False):
     if scene not in PILOT_CELLS:
         raise ValueError(f"Expected a pilot validation scene, got {scene}")
     return ScenePaths(
         OUT / "lite_val" / f"{scene}.npz",
-        OUT / "furnished_bank" / scene,
+        OUT / ("furnished_bank_full" if full else "furnished_bank") / scene,
         ROOT / "RIR/manifests/positive_pairs_v1/schedules/val" / f"{scene}.json",
         V1 / "candidate_schedules/val" / f"{scene}.json",
         ROOT / "RIR/Geometry" / scene / "furnished.scene_dataset_config.json",
@@ -68,8 +71,8 @@ def read_json(path):
     return json.loads(path.read_text())
 
 
-def record_path(root, pose_id, scene=SCENE):
-    return root / "RIR/Observed/val" / scene / "records" / f"p{pose_id:05d}" / "base_acoustic_yaw_000.npy"
+def record_path(root, pose_id, scene=SCENE, base=0):
+    return root / "RIR/Observed/val" / scene / "records" / f"p{pose_id:05d}" / f"base_acoustic_yaw_{base:03d}.npy"
 
 
 def absolute_registry(path):
@@ -83,9 +86,11 @@ def absolute_registry(path):
     return registry
 
 
-def plan(scene=SCENE):
-    paths = scene_paths(scene)
-    if not paths.dest.resolve().is_relative_to(OUT.resolve()) or paths.dest.resolve().is_relative_to(ROOT.resolve()):
+def plan(scene=SCENE, *, full=False):
+    paths = scene_paths(scene, full=full)
+    allowed = (OUT.resolve(), FULL_BANK_LOCAL) if full else (OUT.resolve(),)
+    destination = paths.dest.resolve()
+    if not any(destination.is_relative_to(root) for root in allowed) or destination.is_relative_to(ROOT.resolve()):
         raise ValueError(f"Unsafe furnished-bank destination: {paths.dest}")
     observed, bank = read_json(paths.observed), read_json(paths.bank)
     if scene not in read_json(SPLITS)["val"] or observed["scene_id"] != scene or observed["split"] != "val":
@@ -125,17 +130,21 @@ def plan(scene=SCENE):
             raise ValueError("Pilot positions do not match the lite grid and order")
     if len(positions) != PILOT_CELLS[scene] or len({p["pose_id"] for p in positions}) != len(positions):
         raise ValueError("Unexpected pilot cell count or duplicate pose IDs")
-    if any(0 not in p["base_headings"] for p in positions):
-        raise ValueError("A pilot cell lacks heading 000")
+    bases = list(FULL_BASES) if full else [0]
+    if any(not set(bases).issubset(p["base_headings"]) for p in positions):
+        raise ValueError("A pilot cell lacks one or more required physical headings")
+    if full and any(p["base_headings"] != bases for p in positions):
+        raise ValueError("The full pilot schedule must list exactly the six physical headings in order")
 
     schedule = {key: observed[key] for key in (
         "scene_id", "split", "split_sha256", "scene_path", "scene_sha256",
         "acoustics", "microphone_angles_rad", "heading_contract", "centre_contract",
     )}
+    version = 20 if full else 18 if scene == SCENE else 19
     schedule.update(
-        version=f"cycle{18 if scene == SCENE else 19}_furnished_bank_v1",
-        positions=[dict(p, base_headings=[0]) for p in positions],
-        position_count=len(positions), physical_records_per_role=len(positions), query_count=0,
+        version=f"cycle{version}_furnished_bank_v1",
+        positions=[dict(p, base_headings=bases) for p in positions],
+        position_count=len(positions), physical_records_per_role=len(positions) * len(bases), query_count=0,
         bank_source_sha256=sha(paths.bank), observed_schedule_sha256=sha(paths.observed),
         observed_registry_sha256=sha(paths.registry), stage_mesh=str(mesh),
     )
@@ -154,7 +163,7 @@ def runtime_env():
     )
 
 
-def render(schedule, registry, workers):
+def render(schedule, registry, workers, *, full=False):
     # The production supervisor uses sys.executable for its isolated worker processes.
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(TOOLS.resolve(strict=True)))
@@ -162,7 +171,8 @@ def render(schedule, registry, workers):
     from hssd_rir_supervisor import supervise_tasks
 
     scene = schedule["scene_id"]
-    dest = scene_paths(scene).dest
+    dest = scene_paths(scene, full=full).dest.resolve()
+    chunk = FULL_CHUNK if full else CHUNK
     dest.mkdir(parents=True, exist_ok=True)
     with (dest / "render.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -179,8 +189,8 @@ def render(schedule, registry, workers):
         poses = [p["pose_id"] for p in schedule["positions"]]
         entry = {"scene_id": scene, "split": "val", "schedule_path": SCHEDULE_NAME}
         tasks = [(str(dest), str(SOURCE.resolve()), str(TOOLS.resolve()), entry, "Observed",
-                  poses[i:i + CHUNK], THREADS) for i in range(0, len(poses), CHUNK)]
-        supervise_tasks(tasks, dest / "run", workers, expected_records=len(poses))
+                  poses[i:i + chunk], THREADS) for i in range(0, len(poses), chunk)]
+        supervise_tasks(tasks, dest / "run", workers, expected_records=schedule["physical_records_per_role"])
 
 
 def main():
@@ -190,6 +200,7 @@ def main():
     mode.add_argument("--execute", action="store_true", help="Start the approved CPU render.")
     parser.add_argument("--workers", default=WORKERS, type=int)
     parser.add_argument("--scene", choices=PILOT_CELLS, default=SCENE)
+    parser.add_argument("--full-bank", action="store_true", help="Render all six base headings into furnished_bank_full.")
     args = parser.parse_args()
     if not 1 <= args.workers <= 38 or args.workers * THREADS > len(os.sched_getaffinity(0)):
         parser.error("Require 1–38 workers and two available CPU slots per worker.")
@@ -204,8 +215,8 @@ def main():
                          or any(os.environ.get(key) != value for key, value in settings.items())):
         os.execve(str(RUNTIME), [str(RUNTIME), "-u", str(Path(__file__).resolve()), *sys.argv[1:]], settings)
 
-    paths = scene_paths(args.scene)
-    schedule, geometry, registry, example = plan(args.scene)
+    paths = scene_paths(args.scene, full=args.full_bank)
+    schedule, geometry, registry, example = plan(args.scene, full=args.full_bank)
     probe = subprocess.run(
         [str(RUNTIME), "-c", "import numpy, PIL, habitat_sim; "
          "assert hasattr(habitat_sim, 'AudioSensorSpec'); print(habitat_sim.__version__)"],
@@ -213,10 +224,12 @@ def main():
     )
     if args.execute:
         os.environ.update(settings)
-        render(schedule, registry, args.workers)
+        render(schedule, registry, args.workers, full=args.full_bank)
         return
-    print(f"DRY RUN | scene={args.scene} | cells={schedule['position_count']} | physical heading=000")
-    print(f"Workers={args.workers} | acoustic threads/worker={THREADS} | chunk={CHUNK} | CPU only")
+    headings = ",".join(f"{base:03d}" for base in schedule["positions"][0]["base_headings"])
+    chunk = FULL_CHUNK if args.full_bank else CHUNK
+    print(f"DRY RUN | scene={args.scene} | cells={schedule['position_count']} | physical headings={headings} | RIRs={schedule['physical_records_per_role']}")
+    print(f"Workers={args.workers} | acoustic threads/worker={THREADS} | chunk={chunk} | CPU only")
     print(f"Observed scene={geometry}")
     print(f"Observed SHA-256={schedule['scene_sha256']} | receipt={example.with_suffix('.json')}")
     print(f"Registry={paths.registry.resolve()} | mesh={schedule['stage_mesh']}")
@@ -225,6 +238,8 @@ def main():
     print(f"Production supervisor={(TOOLS / 'hssd_rir_supervisor.py').resolve()}")
     command = [sys.executable, os.path.relpath(Path(__file__).resolve(), JU), "--execute", "--workers", str(args.workers),
                "--scene", args.scene]
+    if args.full_bank:
+        command.append("--full-bank")
     print("After approval from the project directory: " + shlex.join(command))
 
 
