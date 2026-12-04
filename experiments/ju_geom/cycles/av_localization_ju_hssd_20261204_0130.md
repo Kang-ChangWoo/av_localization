@@ -67,3 +67,20 @@
 - fused는 w=0.10이면 70.0이지만 val 선택 규칙(0.05)을 따른 69.4를 공식 수치로 둔다. 3 scene 모두 개선(+8.2 / +4.1 / +6.3).
 - 참고: 사이클 0에서 고정 encoder 위의 모든 fusion·adapter 모듈은 test +1.3~+2.2(3 scene 검출 한계 아래)였다. encoder 쪽 한 번의 fine-tune이 fused +6.2(CI가 0을 명확히 배제), acoustic 단독 +18.6을 낸다.
 - H7 최종: 새 encoder 위 쿼리 gate 평균 −0.1, 후보 gate 평균 −0.2(3 seed) → **Kill**. "acoustic이 믿을 만해지면 적응형 비율이 의미를 갖는다"는 가설도 반증됨. 적응형 fusion은 이 과제에서 어느 encoder 위에서도 고정 비율을 넘지 못했다.
+
+### 가장 강한 단순 기준선 발견 (2026-12-04 06:10 KST): 동료의 전체 scene encoder
+- `AcousticContrastive/full_scene_v1/runs/energy_coherence_envelope_seed42/best.pt`: 동료가 **116 train scene 전체**로 원래 레시피(8-way mined negative, 입력 = energy+coherence+**envelope**, GPU, best = epoch 3)로 학습한 encoder가 이미 존재했고, 19 val scene 밀집 bank(전체 36 heading 프로토콜)에서 acoustic 단독 R@1m 44.6(pooled) / 44.4(scene macro)를 기록해 두었다(`dense_val_best_last_v1/summary.json`, test 미접근).
+- pilot v1의 fusion 헤드라인(63.1)은 이 모델이 아니라 **12 scene 모델**(acoustic_fresh_v1) 위에서 계산된 것이었다. 즉 사이클 0의 "고정 encoder"는 사용 가능한 가장 좋은 encoder가 아니었다.
+- 동료 모델을 내 프로토콜로 직접 평가(pilot 3 val scene): **val fused 81.2 (w=0.15; w=0.10이면 80.5), acoustic 단독 51.6** — 내 116 scene fine-tune best(ep5: 78.9~79.0 / 50.5, ep2: 80.2 / 49.2)와 같거나 약간 높다. 19 scene lite 비교는 진행 중.
+- 해석(잠정): 사이클 7의 큰 이득은 "scene 수 12 → 116"이 거의 전부이며, 이는 동료가 이미 확보한 것이다. scene 내 다수 negative 설계의 **순효과는 같은 데이터 규모의 동료 모델과 비교했을 때 0에 가깝다**(fused 기준 −1~−2, lite 기준 아래 표). 사이클 7의 과학적 기여는 (i) 이 사실을 분해해 보인 것, (ii) 12 scene에서 8-way mined negative가 왜 망가지는지(근접 hard negative) 가설, (iii) 19 scene 판정 도구이지, 새로운 encoder 성능이 아니다.
+- 조치: 이후 모든 encoder 비교의 기준선은 동료의 full_scene_v1 best로 바꾼다. 그 모델의 test fused(1회)를 위해 test bank embedding을 생성 중이다.
+
+### 19 val scene lite, 동료 전체 scene encoder와의 paired 비교 (2026-12-04 06:45 KST)
+| encoder | lite macro R@1m | Δ vs 동료 [scene-cluster CI] | 동료보다 나은 scene |
+|---|---|---|---|
+| 동료 full_scene_v1 best (116 scene, 8-way mined, +envelope, GPU) | 38.6 (pilot 3: 45.5) | — | — |
+| 고정(12 scene) encoder | 21.4 | −17.2 [−19.7, −14.6] | 0/19 |
+| 내 116 scene, 다수 negative, best ep 5 (CPU fine-tune) | **40.5** | **+1.9 [+0.3, +3.5]** | 14/19 |
+| 내 116 scene + 밀집 negative, ep 2 | 39.5 | +0.9 [−0.7, +2.4] | 13/19 |
+- 결론: 같은 scene 수에서 scene 내 다수 negative fine-tune은 동료의 원래 레시피 모델을 acoustic 단독으로 **+1.9(CI가 간신히 0 배제)** 앞서고, val 3 scene fused에서는 동료가 1~2 pt 앞선다(81.2 vs 79~80). 즉 **동등 수준**이며, 사이클 7의 +19(고정 대비)는 거의 전부 scene 수의 효과다. 사이클 7 보고서의 "Go"는 "데이터 규모가 지렛대"라는 뜻으로는 유지되지만, "새로운 학습 설계의 기여"로는 **Pivot**으로 정정한다.
+- 남은 일: 동료 모델 test fused 1회(진행 중) → 세 encoder(고정 / 동료 / 내 fine-tune)의 test 표로 사이클을 닫는다.
