@@ -1,4 +1,4 @@
-WIN: 1 | Cycle 19 furnished bank 주판정 acoustic ≥ +10 pt 3/3, fused 양수 3/3, Go | src: av_localization/experiments/ju_geom/results/furnished_bank_cycle19.json
+WIN: 2 | 3 scene × 6 encoder seed 재현; test-time floorplan에 가구가 필요한 oracle | src: av_localization/experiments/ju_geom/results/furnished_bank_cycle19.json
 # Cycle 19 · Furnished bank oracle 재현
 
 가구를 넣은 bank가 Cycle 18의 acoustic 이득을 다른 두 pilot val scene에서도 재현하고 GT-depth vision과의 융합에서도 이득을 낸다는 가설을 등록한다. 기존 `108736737_177263406`의 3,961개 RIR를 재사용한다. `102344457`의 4,017개와 `105515448_173104512`의 6,385개 lite bank 셀에서 base-000 RIR 하나씩 렌더한다. 나머지 다섯 heading은 동일한 channel roll로 만든다. 각 scene의 원래 Observed 가구 형상, 기존 셀 좌표와 query 순서를 유지한다. 두 scene은 CPU worker 8개, nice 10으로 순차 실행한다. 결과는 `outputs/hssd_research/furnished_bank/<scene>/`에 저장한다. Cycle 18의 생산 로그 `outputs/hssd_research/furnished_bank/108736737_177263406/run/status.json`에 기록된 3,961개 / 2,372.17초를 적용하면 약 40분과 64분, 합계 약 104분이다. 이 추정은 렌더에 해당하며 CPU 평가는 이후 진행한다.
@@ -31,4 +31,31 @@ floorplan에서 고정한 fused weight와 macro 결과는 `colleague` w=0.65, 3-
 - 배운 점은 주판정 acoustic ≥ +10 pt 3/3, fused 양수 3/3이다. 복제 단위는 사전 고정한 세 scene이다.
 - 음성 대조의 twin query 성능은 furnished bank에서 모든 scene에서 예상대로 감소했다.
 - 남은 불확실성은 새로운 test scene, 예측 depth와의 fused 성능, native stage 차이의 기여다. Test-time floorplan에 가구 형상이 필요하므로 검증 oracle로 해석한다.
-- 투자 판정은 **Go / WIN 1**이다. 주지표 fused의 세 scene 평균은 +16.13 pt, scene 간 표본 SD는 5.36 pt이다. 세 scene으로 공간 재현성을 측정했으며, 학습 시드는 3개 미만이다.
+- 시드 재현 전 투자 판정은 **Go / WIN 1**이었다. 주지표 fused의 세 scene 평균은 +16.13 pt, scene 간 표본 SD는 5.36 pt이다. 세 scene으로 공간 재현성을 측정했으며, 학습 시드는 3개 미만이다.
+
+## Cycle 19 등급 재현 · Cycle 13 체크포인트
+
+Cycle 13의 control과 twin을 각각 seed 0, 1, 2에서 평가했다. Seed 0은 ep4, seed 1·2는 ep6이다. 동료 encoder와 `twin_s0_ep4`의 재실행 결과는 기존 JSON의 점수, bootstrap CI, fusion weight와 모두 일치했다.
+
+기존 Cycle 19의 furnished/floorplan bank, 세 val scene의 관측 질의, GT-depth vision proxy, 6 heading과 R@1m을 그대로 사용했다. 각 encoder의 floorplan bank에서만 선택한 weight를 양쪽 bank에 적용했다. 표의 각 셀은 furnished − floorplan의 acoustic / fused Δ(pt)다. 평균과 표본 SD(ddof=1)는 control·twin의 여섯 체크포인트로 계산했다. 동결 동료 encoder는 비교 행으로 표시했다.
+
+| Encoder | Floorplan w | 102344457 acoustic / fused | 105515448_173104512 acoustic / fused | 108736737_177263406 acoustic / fused |
+|---|---:|---:|---:|---:|
+| `colleague` | 0.65 | +23.90 / +13.60 | +36.25 / +22.29 | +18.97 / +12.50 |
+| `control_s0_ep4` | 0.65 | +25.37 / +17.65 | +38.12 / +30.21 | +19.41 / +16.03 |
+| `control_s1_ep6` | 0.55 | +26.29 / +12.32 | +39.38 / +29.79 | +18.97 / +15.88 |
+| `control_s2_ep6` | 0.55 | +25.00 / +11.03 | +40.21 / +28.54 | +16.91 / +14.56 |
+| `twin_s0_ep4` | 0.65 | +23.35 / +16.18 | +34.79 / +28.54 | +19.85 / +13.24 |
+| `twin_s1_ep6` | 0.50 | +24.45 / +12.68 | +37.08 / +22.50 | +18.68 / +12.21 |
+| `twin_s2_ep6` | 0.65 | +23.90 / +13.24 | +39.58 / +30.42 | +15.44 / +14.41 |
+| **6 checkpoint 평균** | — | +24.72 / +13.85 | +38.19 / +28.33 | +18.21 / +14.39 |
+| **6 checkpoint 표본 SD** | — | 1.06 / 2.52 | 2.01 / 2.97 | 1.69 / 1.49 |
+
+- ② 여섯 체크포인트 각각에서 acoustic ≥ +10 pt 3/3, fused > 0 pt 3/3.
+- ③ 세 scene의 두 지표 모두 여섯 체크포인트가 양수이고 평균 Δ가 표본 SD보다 크다.
+- 동일 seed의 두 arm을 먼저 평균낸 3-seed 집계와 arm별 3-seed 집계에서도 각 scene의 두 지표 모두 평균 Δ > 표본 SD다.
+- ①과 ④의 주지표 이득 및 floorplan bank 대비 oracle 비교는 기존 Cycle 19 결과에서 충족했다. 역방향 twin query 대조는 일곱 encoder의 모든 scene에서 음수였다.
+
+**최종 등급은 WIN 2다.** 3 scene × 6 encoder seed 재현; test-time floorplan에 가구가 필요한 oracle.
+
+결과와 체크포인트 경로는 첫 줄에 인용한 JSON의 `seed_replication`에 기록했다.

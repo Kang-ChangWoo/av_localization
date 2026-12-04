@@ -289,5 +289,1198 @@
     "fused_macro_positive": true,
     "reverse_control_negative_on_every_scene": true
   },
-  "decision": "Go"
+  "decision": "Go",
+  "seed_replication": {
+    "original_cycle19_json_sha256": "119323f1556b6fb251c3207ae968c4e60343e77f804ed357e884de42560efa2d",
+    "evaluator": "hssd_research/furnished_bank_cycle19.py::score_encoder",
+    "evaluator_source_sha256": {
+      "furnished_bank_cycle19.py": "5da54134981a36f888bd27a030a1becbab45300e0f3c190914acc52c92570440",
+      "lite_fused_eval.py": "15fc3b4dbc9b9afcce480137e6ff25fdac5444dc63149999ebad2029e06ae1c7",
+      "eval_colleague_ckpt.py": "3633cdbec7be7e18f78aedd6b837a41a9a2620633abaa368766734fd88562665"
+    },
+    "training_seed_ids": [
+      0,
+      1,
+      2
+    ],
+    "epoch_by_training_seed": {
+      "0": 4,
+      "1": 6,
+      "2": 6
+    },
+    "checkpoint_count_for_criterion_3": 6,
+    "encoders": {
+      "colleague": {
+        "training_arm": null,
+        "training_seed": null,
+        "checkpoint": "workspace/hssd_root/AcousticContrastive/full_scene_v1/runs/energy_coherence_envelope_seed42/best.pt",
+        "checkpoint_sha256": "47c1a9ce9c3967edca75b7a01cacd8b022dfe386cbf642a229aee690889eee88",
+        "floorplan_selected_fusion_weight": 0.65,
+        "per_scene": {
+          "102344457": {
+            "queries": 544,
+            "acoustic": {
+              "floorplan": 0.4632352941176471,
+              "furnished": 0.7022058823529411,
+              "delta": 0.23897058823529413,
+              "paired_query_ci95": [
+                0.19117647058823528,
+                0.28860294117647056
+              ]
+            },
+            "fused": {
+              "floorplan": 0.53125,
+              "furnished": 0.6672794117647058,
+              "delta": 0.13602941176470587,
+              "paired_query_ci95": [
+                0.09375,
+                0.17830882352941177
+              ]
+            },
+            "twin_acoustic": {
+              "floorplan": 0.6948529411764706,
+              "furnished": 0.49080882352941174,
+              "delta": -0.20404411764705882,
+              "paired_query_ci95": [
+                -0.24816176470588236,
+                -0.15808823529411764
+              ]
+            }
+          },
+          "105515448_173104512": {
+            "queries": 480,
+            "acoustic": {
+              "floorplan": 0.2875,
+              "furnished": 0.65,
+              "delta": 0.3625,
+              "paired_query_ci95": [
+                0.3104166666666667,
+                0.41458333333333336
+              ]
+            },
+            "fused": {
+              "floorplan": 0.44375,
+              "furnished": 0.6666666666666666,
+              "delta": 0.22291666666666668,
+              "paired_query_ci95": [
+                0.17291666666666666,
+                0.27291666666666664
+              ]
+            },
+            "twin_acoustic": {
+              "floorplan": 0.5541666666666667,
+              "furnished": 0.3854166666666667,
+              "delta": -0.16875,
+              "paired_query_ci95": [
+                -0.22708333333333333,
+                -0.11041666666666666
+              ]
+            }
+          },
+          "108736737_177263406": {
+            "queries": 680,
+            "acoustic": {
+              "floorplan": 0.5661764705882353,
+              "furnished": 0.7558823529411764,
+              "delta": 0.18970588235294117,
+              "paired_query_ci95": [
+                0.15,
+                0.23088235294117648
+              ]
+            },
+            "fused": {
+              "floorplan": 0.6470588235294118,
+              "furnished": 0.7720588235294118,
+              "delta": 0.125,
+              "paired_query_ci95": [
+                0.08970588235294118,
+                0.16029411764705884
+              ]
+            },
+            "twin_acoustic": {
+              "floorplan": 0.7102941176470589,
+              "furnished": 0.5647058823529412,
+              "delta": -0.14558823529411766,
+              "paired_query_ci95": [
+                -0.18676470588235294,
+                -0.10588235294117647
+              ]
+            }
+          }
+        },
+        "query_pooled": {
+          "acoustic": {
+            "floorplan": 0.45481220657276994,
+            "furnished": 0.7089201877934272,
+            "delta": 0.25410798122065725,
+            "paired_query_ci95": [
+              0.22711267605633803,
+              0.28169014084507044
+            ]
+          },
+          "fused": {
+            "floorplan": 0.5528169014084507,
+            "furnished": 0.7089201877934272,
+            "delta": 0.15610328638497653,
+            "paired_query_ci95": [
+              0.13204225352112675,
+              0.1807511737089202
+            ]
+          },
+          "twin_acoustic": {
+            "floorplan": 0.6613849765258216,
+            "furnished": 0.49061032863849763,
+            "delta": -0.17077464788732394,
+            "paired_query_ci95": [
+              -0.1977699530516432,
+              -0.1437793427230047
+            ]
+          }
+        },
+        "scene_macro_fused": {
+          "floorplan": 0.5406862745098039,
+          "furnished": 0.702001633986928,
+          "delta": 0.1613153594771242
+        }
+      },
+      "control_s0_ep4": {
+        "training_arm": "control",
+        "training_seed": 0,
+        "checkpoint": "outputs/hssd_research/colleague_ft/control_s0/ep4.pt",
+        "checkpoint_sha256": "330ab26da0f43ecd6663b902975403dd073c4abe3113228da6c0f1a6b6684efb",
+        "floorplan_selected_fusion_weight": 0.65,
+        "per_scene": {
+          "102344457": {
+            "queries": 544,
+            "acoustic": {
+              "floorplan": 0.48713235294117646,
+              "furnished": 0.7408088235294118,
+              "delta": 0.2536764705882353,
+              "paired_query_ci95": [
+                0.20588235294117646,
+                0.29963235294117646
+              ]
+            },
+            "fused": {
+              "floorplan": 0.5477941176470589,
+              "furnished": 0.7242647058823529,
+              "delta": 0.17647058823529413,
+              "paired_query_ci95": [
+                0.13419117647058823,
+                0.21875
+              ]
+            },
+            "twin_acoustic": {
+              "floorplan": 0.7169117647058824,
+              "furnished": 0.49816176470588236,
+              "delta": -0.21875,
+              "paired_query_ci95": [
+                -0.2647058823529412,
+                -0.17279411764705882
+              ]
+            }
+          },
+          "105515448_173104512": {
+            "queries": 480,
+            "acoustic": {
+              "floorplan": 0.28958333333333336,
+              "furnished": 0.6708333333333333,
+              "delta": 0.38125,
+              "paired_query_ci95": [
+                0.33125,
+                0.43125
+              ]
+            },
+            "fused": {
+              "floorplan": 0.42083333333333334,
+              "furnished": 0.7229166666666667,
+              "delta": 0.3020833333333333,
+              "paired_query_ci95": [
+                0.25416666666666665,
+                0.35
+              ]
+            },
+            "twin_acoustic": {
+              "floorplan": 0.5833333333333334,
+              "furnished": 0.38333333333333336,
+              "delta": -0.2,
+              "paired_query_ci95": [
+                -0.25416666666666665,
+                -0.14583333333333334
+              ]
+            }
+          },
+          "108736737_177263406": {
+            "queries": 680,
+            "acoustic": {
+              "floorplan": 0.5558823529411765,
+              "furnished": 0.75,
+              "delta": 0.19411764705882353,
+              "paired_query_ci95": [
+                0.15441176470588236,
+                0.2338235294117647
+              ]
+            },
+            "fused": {
+              "floorplan": 0.6426470588235295,
+              "furnished": 0.8029411764705883,
+              "delta": 0.16029411764705884,
+              "paired_query_ci95": [
+                0.1264705882352941,
+                0.19558823529411765
+              ]
+            },
+            "twin_acoustic": {
+              "floorplan": 0.6941176470588235,
+              "furnished": 0.5544117647058824,
+              "delta": -0.13970588235294118,
+              "paired_query_ci95": [
+                -0.18088235294117647,
+                -0.1014338235294123
+              ]
+            }
+          }
+        },
+        "query_pooled": {
+          "acoustic": {
+            "floorplan": 0.45892018779342725,
+            "furnished": 0.7247652582159625,
+            "delta": 0.2658450704225352,
+            "paired_query_ci95": [
+              0.23943661971830985,
+              0.29285504694835657
+            ]
+          },
+          "fused": {
+            "floorplan": 0.5498826291079812,
+            "furnished": 0.7552816901408451,
+            "delta": 0.20539906103286384,
+            "paired_query_ci95": [
+              0.18192488262910797,
+              0.22946009389671362
+            ]
+          },
+          "twin_acoustic": {
+            "floorplan": 0.67018779342723,
+            "furnished": 0.48826291079812206,
+            "delta": -0.18192488262910797,
+            "paired_query_ci95": [
+              -0.20892018779342722,
+              -0.15551643192488263
+            ]
+          }
+        },
+        "scene_macro_fused": {
+          "floorplan": 0.5370915032679738,
+          "furnished": 0.7500408496732026,
+          "delta": 0.21294934640522875
+        }
+      },
+      "control_s1_ep6": {
+        "training_arm": "control",
+        "training_seed": 1,
+        "checkpoint": "outputs/hssd_research/colleague_ft/control_s1/ep6.pt",
+        "checkpoint_sha256": "8e53d9fcacbbb4c1a6575f63e72c1c449ba0d085f7575759fae8f394e8c8d4ca",
+        "floorplan_selected_fusion_weight": 0.55,
+        "per_scene": {
+          "102344457": {
+            "queries": 544,
+            "acoustic": {
+              "floorplan": 0.47794117647058826,
+              "furnished": 0.7408088235294118,
+              "delta": 0.26286764705882354,
+              "paired_query_ci95": [
+                0.21691176470588236,
+                0.3088235294117647
+              ]
+            },
+            "fused": {
+              "floorplan": 0.5661764705882353,
+              "furnished": 0.6893382352941176,
+              "delta": 0.12316176470588236,
+              "paired_query_ci95": [
+                0.08639705882352941,
+                0.16176470588235295
+              ]
+            },
+            "twin_acoustic": {
+              "floorplan": 0.7077205882352942,
+              "furnished": 0.48161764705882354,
+              "delta": -0.2261029411764706,
+              "paired_query_ci95": [
+                -0.27205882352941174,
+                -0.1801470588235294
+              ]
+            }
+          },
+          "105515448_173104512": {
+            "queries": 480,
+            "acoustic": {
+              "floorplan": 0.2791666666666667,
+              "furnished": 0.6729166666666667,
+              "delta": 0.39375,
+              "paired_query_ci95": [
+                0.3416666666666667,
+                0.44583333333333336
+              ]
+            },
+            "fused": {
+              "floorplan": 0.4166666666666667,
+              "furnished": 0.7145833333333333,
+              "delta": 0.29791666666666666,
+              "paired_query_ci95": [
+                0.24791666666666667,
+                0.3458333333333333
+              ]
+            },
+            "twin_acoustic": {
+              "floorplan": 0.5875,
+              "furnished": 0.3958333333333333,
+              "delta": -0.19166666666666668,
+              "paired_query_ci95": [
+                -0.24791666666666667,
+                -0.1375
+              ]
+            }
+          },
+          "108736737_177263406": {
+            "queries": 680,
+            "acoustic": {
+              "floorplan": 0.5647058823529412,
+              "furnished": 0.7544117647058823,
+              "delta": 0.18970588235294117,
+              "paired_query_ci95": [
+                0.15294117647058825,
+                0.22794117647058823
+              ]
+            },
+            "fused": {
+              "floorplan": 0.6294117647058823,
+              "furnished": 0.788235294117647,
+              "delta": 0.1588235294117647,
+              "paired_query_ci95": [
+                0.1264705882352941,
+                0.19264705882352942
+              ]
+            },
+            "twin_acoustic": {
+              "floorplan": 0.6985294117647058,
+              "furnished": 0.5882352941176471,
+              "delta": -0.11029411764705882,
+              "paired_query_ci95": [
+                -0.15294117647058825,
+                -0.06911764705882353
+              ]
+            }
+          }
+        },
+        "query_pooled": {
+          "acoustic": {
+            "floorplan": 0.4565727699530516,
+            "furnished": 0.727112676056338,
+            "delta": 0.2705399061032864,
+            "paired_query_ci95": [
+              0.24413145539906103,
+              0.2963615023474178
+            ]
+          },
+          "fused": {
+            "floorplan": 0.5492957746478874,
+            "furnished": 0.7359154929577465,
+            "delta": 0.18661971830985916,
+            "paired_query_ci95": [
+              0.16371772300469487,
+              0.21009389671361503
+            ]
+          },
+          "twin_acoustic": {
+            "floorplan": 0.67018779342723,
+            "furnished": 0.5,
+            "delta": -0.17018779342723006,
+            "paired_query_ci95": [
+              -0.1977699530516432,
+              -0.1426056338028169
+            ]
+          }
+        },
+        "scene_macro_fused": {
+          "floorplan": 0.5374183006535947,
+          "furnished": 0.730718954248366,
+          "delta": 0.19330065359477122
+        }
+      },
+      "control_s2_ep6": {
+        "training_arm": "control",
+        "training_seed": 2,
+        "checkpoint": "outputs/hssd_research/colleague_ft/control_s2/ep6.pt",
+        "checkpoint_sha256": "810da6e42cc0801ab7f98939f88fbe6ee03c6cfcd4fcd3ce217e52fa53672854",
+        "floorplan_selected_fusion_weight": 0.55,
+        "per_scene": {
+          "102344457": {
+            "queries": 544,
+            "acoustic": {
+              "floorplan": 0.47794117647058826,
+              "furnished": 0.7279411764705882,
+              "delta": 0.25,
+              "paired_query_ci95": [
+                0.20220588235294118,
+                0.2977941176470588
+              ]
+            },
+            "fused": {
+              "floorplan": 0.5680147058823529,
+              "furnished": 0.6783088235294118,
+              "delta": 0.11029411764705882,
+              "paired_query_ci95": [
+                0.07352941176470588,
+                0.1488970588235294
+              ]
+            },
+            "twin_acoustic": {
+              "floorplan": 0.7132352941176471,
+              "furnished": 0.4852941176470588,
+              "delta": -0.22794117647058823,
+              "paired_query_ci95": [
+                -0.27389705882352944,
+                -0.18198529411764705
+              ]
+            }
+          },
+          "105515448_173104512": {
+            "queries": 480,
+            "acoustic": {
+              "floorplan": 0.2791666666666667,
+              "furnished": 0.68125,
+              "delta": 0.40208333333333335,
+              "paired_query_ci95": [
+                0.35,
+                0.45416666666666666
+              ]
+            },
+            "fused": {
+              "floorplan": 0.42916666666666664,
+              "furnished": 0.7145833333333333,
+              "delta": 0.28541666666666665,
+              "paired_query_ci95": [
+                0.23541666666666666,
+                0.3333333333333333
+              ]
+            },
+            "twin_acoustic": {
+              "floorplan": 0.5708333333333333,
+              "furnished": 0.39166666666666666,
+              "delta": -0.17916666666666667,
+              "paired_query_ci95": [
+                -0.23546874999999995,
+                -0.12083333333333333
+              ]
+            }
+          },
+          "108736737_177263406": {
+            "queries": 680,
+            "acoustic": {
+              "floorplan": 0.5794117647058824,
+              "furnished": 0.7485294117647059,
+              "delta": 0.16911764705882354,
+              "paired_query_ci95": [
+                0.1323529411764706,
+                0.2073529411764706
+              ]
+            },
+            "fused": {
+              "floorplan": 0.6411764705882353,
+              "furnished": 0.7867647058823529,
+              "delta": 0.14558823529411766,
+              "paired_query_ci95": [
+                0.11323529411764706,
+                0.17941176470588235
+              ]
+            },
+            "twin_acoustic": {
+              "floorplan": 0.7029411764705882,
+              "furnished": 0.5779411764705882,
+              "delta": -0.125,
+              "paired_query_ci95": [
+                -0.1661764705882353,
+                -0.0838235294117647
+              ]
+            }
+          }
+        },
+        "query_pooled": {
+          "acoustic": {
+            "floorplan": 0.4624413145539906,
+            "furnished": 0.7230046948356808,
+            "delta": 0.2605633802816901,
+            "paired_query_ci95": [
+              0.2335680751173709,
+              0.2875586854460094
+            ]
+          },
+          "fused": {
+            "floorplan": 0.5580985915492958,
+            "furnished": 0.7318075117370892,
+            "delta": 0.17370892018779344,
+            "paired_query_ci95": [
+              0.15082159624413147,
+              0.1965962441314554
+            ]
+          },
+          "twin_acoustic": {
+            "floorplan": 0.6690140845070423,
+            "furnished": 0.49589201877934275,
+            "delta": -0.17312206572769953,
+            "paired_query_ci95": [
+              -0.20129107981220656,
+              -0.14611208920187815
+            ]
+          }
+        },
+        "scene_macro_fused": {
+          "floorplan": 0.5461192810457516,
+          "furnished": 0.7265522875816993,
+          "delta": 0.1804330065359477
+        }
+      },
+      "twin_s0_ep4": {
+        "training_arm": "twin",
+        "training_seed": 0,
+        "checkpoint": "outputs/hssd_research/colleague_ft/twin_s0/ep4.pt",
+        "checkpoint_sha256": "65dc525c489d65eb3adae1611d0e2b9c00375a95194745456b6648aecbb7b29d",
+        "floorplan_selected_fusion_weight": 0.65,
+        "per_scene": {
+          "102344457": {
+            "queries": 544,
+            "acoustic": {
+              "floorplan": 0.5091911764705882,
+              "furnished": 0.7426470588235294,
+              "delta": 0.23345588235294118,
+              "paired_query_ci95": [
+                0.18566176470588236,
+                0.28308823529411764
+              ]
+            },
+            "fused": {
+              "floorplan": 0.5533088235294118,
+              "furnished": 0.7150735294117647,
+              "delta": 0.16176470588235295,
+              "paired_query_ci95": [
+                0.12316176470588236,
+                0.20036764705882354
+              ]
+            },
+            "twin_acoustic": {
+              "floorplan": 0.7242647058823529,
+              "furnished": 0.5128676470588235,
+              "delta": -0.2113970588235294,
+              "paired_query_ci95": [
+                -0.2555147058823529,
+                -0.16727941176470587
+              ]
+            }
+          },
+          "105515448_173104512": {
+            "queries": 480,
+            "acoustic": {
+              "floorplan": 0.32083333333333336,
+              "furnished": 0.66875,
+              "delta": 0.34791666666666665,
+              "paired_query_ci95": [
+                0.29791666666666666,
+                0.39791666666666664
+              ]
+            },
+            "fused": {
+              "floorplan": 0.43125,
+              "furnished": 0.7166666666666667,
+              "delta": 0.28541666666666665,
+              "paired_query_ci95": [
+                0.2375,
+                0.33125
+              ]
+            },
+            "twin_acoustic": {
+              "floorplan": 0.5916666666666667,
+              "furnished": 0.4083333333333333,
+              "delta": -0.18333333333333332,
+              "paired_query_ci95": [
+                -0.23958333333333334,
+                -0.12708333333333333
+              ]
+            }
+          },
+          "108736737_177263406": {
+            "queries": 680,
+            "acoustic": {
+              "floorplan": 0.5705882352941176,
+              "furnished": 0.7691176470588236,
+              "delta": 0.19852941176470587,
+              "paired_query_ci95": [
+                0.1588235294117647,
+                0.23823529411764705
+              ]
+            },
+            "fused": {
+              "floorplan": 0.6573529411764706,
+              "furnished": 0.7897058823529411,
+              "delta": 0.1323529411764706,
+              "paired_query_ci95": [
+                0.1,
+                0.1661764705882353
+              ]
+            },
+            "twin_acoustic": {
+              "floorplan": 0.7102941176470589,
+              "furnished": 0.5602941176470588,
+              "delta": -0.15,
+              "paired_query_ci95": [
+                -0.18970588235294117,
+                -0.10882352941176471
+              ]
+            }
+          }
+        },
+        "query_pooled": {
+          "acoustic": {
+            "floorplan": 0.48063380281690143,
+            "furnished": 0.7323943661971831,
+            "delta": 0.2517605633802817,
+            "paired_query_ci95": [
+              0.22535211267605634,
+              0.2793427230046948
+            ]
+          },
+          "fused": {
+            "floorplan": 0.5604460093896714,
+            "furnished": 0.7453051643192489,
+            "delta": 0.18485915492957747,
+            "paired_query_ci95": [
+              0.1619718309859155,
+              0.20774647887323944
+            ]
+          },
+          "twin_acoustic": {
+            "floorplan": 0.6813380281690141,
+            "furnished": 0.5023474178403756,
+            "delta": -0.1789906103286385,
+            "paired_query_ci95": [
+              -0.20539906103286384,
+              -0.15258215962441316
+            ]
+          }
+        },
+        "scene_macro_fused": {
+          "floorplan": 0.5473039215686275,
+          "furnished": 0.7404820261437908,
+          "delta": 0.19317810457516338
+        }
+      },
+      "twin_s1_ep6": {
+        "training_arm": "twin",
+        "training_seed": 1,
+        "checkpoint": "outputs/hssd_research/colleague_ft/twin_s1/ep6.pt",
+        "checkpoint_sha256": "f4bebfda50d8566ee6d5be022ab0f31f477d4df895e94c998d8c0bb3c4bc5591",
+        "floorplan_selected_fusion_weight": 0.5,
+        "per_scene": {
+          "102344457": {
+            "queries": 544,
+            "acoustic": {
+              "floorplan": 0.5055147058823529,
+              "furnished": 0.75,
+              "delta": 0.24448529411764705,
+              "paired_query_ci95": [
+                0.19852941176470587,
+                0.2922794117647059
+              ]
+            },
+            "fused": {
+              "floorplan": 0.5477941176470589,
+              "furnished": 0.6746323529411765,
+              "delta": 0.12683823529411764,
+              "paired_query_ci95": [
+                0.0900735294117647,
+                0.1636029411764706
+              ]
+            },
+            "twin_acoustic": {
+              "floorplan": 0.7261029411764706,
+              "furnished": 0.5128676470588235,
+              "delta": -0.21323529411764705,
+              "paired_query_ci95": [
+                -0.25735294117647056,
+                -0.16911764705882354
+              ]
+            }
+          },
+          "105515448_173104512": {
+            "queries": 480,
+            "acoustic": {
+              "floorplan": 0.3104166666666667,
+              "furnished": 0.68125,
+              "delta": 0.37083333333333335,
+              "paired_query_ci95": [
+                0.32083333333333336,
+                0.42291666666666666
+              ]
+            },
+            "fused": {
+              "floorplan": 0.44375,
+              "furnished": 0.66875,
+              "delta": 0.225,
+              "paired_query_ci95": [
+                0.17708333333333334,
+                0.27291666666666664
+              ]
+            },
+            "twin_acoustic": {
+              "floorplan": 0.5729166666666666,
+              "furnished": 0.43333333333333335,
+              "delta": -0.13958333333333334,
+              "paired_query_ci95": [
+                -0.19583333333333333,
+                -0.08125
+              ]
+            }
+          },
+          "108736737_177263406": {
+            "queries": 680,
+            "acoustic": {
+              "floorplan": 0.5720588235294117,
+              "furnished": 0.7588235294117647,
+              "delta": 0.18676470588235294,
+              "paired_query_ci95": [
+                0.14852941176470588,
+                0.22647058823529412
+              ]
+            },
+            "fused": {
+              "floorplan": 0.6294117647058823,
+              "furnished": 0.7514705882352941,
+              "delta": 0.12205882352941176,
+              "paired_query_ci95": [
+                0.09117647058823529,
+                0.15441176470588236
+              ]
+            },
+            "twin_acoustic": {
+              "floorplan": 0.7,
+              "furnished": 0.5897058823529412,
+              "delta": -0.11029411764705882,
+              "paired_query_ci95": [
+                -0.15294117647058825,
+                -0.06911764705882353
+              ]
+            }
+          }
+        },
+        "query_pooled": {
+          "acoustic": {
+            "floorplan": 0.477112676056338,
+            "furnished": 0.7341549295774648,
+            "delta": 0.25704225352112675,
+            "paired_query_ci95": [
+              0.2300469483568075,
+              0.284037558685446
+            ]
+          },
+          "fused": {
+            "floorplan": 0.551056338028169,
+            "furnished": 0.7036384976525821,
+            "delta": 0.15258215962441316,
+            "paired_query_ci95": [
+              0.13028169014084506,
+              0.1742957746478873
+            ]
+          },
+          "twin_acoustic": {
+            "floorplan": 0.6725352112676056,
+            "furnished": 0.5211267605633803,
+            "delta": -0.15140845070422534,
+            "paired_query_ci95": [
+              -0.1789906103286385,
+              -0.12441314553990611
+            ]
+          }
+        },
+        "scene_macro_fused": {
+          "floorplan": 0.5403186274509805,
+          "furnished": 0.6982843137254902,
+          "delta": 0.1579656862745098
+        }
+      },
+      "twin_s2_ep6": {
+        "training_arm": "twin",
+        "training_seed": 2,
+        "checkpoint": "outputs/hssd_research/colleague_ft/twin_s2/ep6.pt",
+        "checkpoint_sha256": "cece52531a68493ab1cd680d6e10f4938d3199f5155349714f3f0a9144886c4c",
+        "floorplan_selected_fusion_weight": 0.65,
+        "per_scene": {
+          "102344457": {
+            "queries": 544,
+            "acoustic": {
+              "floorplan": 0.5,
+              "furnished": 0.7389705882352942,
+              "delta": 0.23897058823529413,
+              "paired_query_ci95": [
+                0.19117647058823528,
+                0.2867647058823529
+              ]
+            },
+            "fused": {
+              "floorplan": 0.5716911764705882,
+              "furnished": 0.7040441176470589,
+              "delta": 0.1323529411764706,
+              "paired_query_ci95": [
+                0.09191176470588236,
+                0.17279411764705882
+              ]
+            },
+            "twin_acoustic": {
+              "floorplan": 0.7205882352941176,
+              "furnished": 0.5036764705882353,
+              "delta": -0.21691176470588236,
+              "paired_query_ci95": [
+                -0.2610294117647059,
+                -0.17279411764705882
+              ]
+            }
+          },
+          "105515448_173104512": {
+            "queries": 480,
+            "acoustic": {
+              "floorplan": 0.29375,
+              "furnished": 0.6895833333333333,
+              "delta": 0.3958333333333333,
+              "paired_query_ci95": [
+                0.3458333333333333,
+                0.4479166666666667
+              ]
+            },
+            "fused": {
+              "floorplan": 0.4270833333333333,
+              "furnished": 0.73125,
+              "delta": 0.30416666666666664,
+              "paired_query_ci95": [
+                0.25416666666666665,
+                0.3541666666666667
+              ]
+            },
+            "twin_acoustic": {
+              "floorplan": 0.5791666666666667,
+              "furnished": 0.4166666666666667,
+              "delta": -0.1625,
+              "paired_query_ci95": [
+                -0.22083333333333333,
+                -0.10416666666666667
+              ]
+            }
+          },
+          "108736737_177263406": {
+            "queries": 680,
+            "acoustic": {
+              "floorplan": 0.6073529411764705,
+              "furnished": 0.7617647058823529,
+              "delta": 0.15441176470588236,
+              "paired_query_ci95": [
+                0.1161764705882353,
+                0.19411764705882353
+              ]
+            },
+            "fused": {
+              "floorplan": 0.6588235294117647,
+              "furnished": 0.8029411764705883,
+              "delta": 0.14411764705882352,
+              "paired_query_ci95": [
+                0.11029411764705882,
+                0.17797794117647006
+              ]
+            },
+            "twin_acoustic": {
+              "floorplan": 0.7044117647058824,
+              "furnished": 0.5779411764705882,
+              "delta": -0.1264705882352941,
+              "paired_query_ci95": [
+                -0.1676470588235294,
+                -0.08676470588235294
+              ]
+            }
+          }
+        },
+        "query_pooled": {
+          "acoustic": {
+            "floorplan": 0.4847417840375587,
+            "furnished": 0.7341549295774648,
+            "delta": 0.2494131455399061,
+            "paired_query_ci95": [
+              0.22300469483568075,
+              0.2764084507042254
+            ]
+          },
+          "fused": {
+            "floorplan": 0.5657276995305164,
+            "furnished": 0.7511737089201878,
+            "delta": 0.18544600938967137,
+            "paired_query_ci95": [
+              0.1619718309859155,
+              0.20892018779342722
+            ]
+          },
+          "twin_acoustic": {
+            "floorplan": 0.6742957746478874,
+            "furnished": 0.5088028169014085,
+            "delta": -0.16549295774647887,
+            "paired_query_ci95": [
+              -0.19248826291079812,
+              -0.13849765258215962
+            ]
+          }
+        },
+        "scene_macro_fused": {
+          "floorplan": 0.5525326797385621,
+          "furnished": 0.746078431372549,
+          "delta": 0.1935457516339869
+        }
+      }
+    },
+    "criterion_2": {
+      "acoustic_min_delta_inclusive": 0.1,
+      "fused_min_delta_exclusive": 0.0,
+      "passed": true,
+      "failures": []
+    },
+    "criterion_3": {
+      "sample_sd_ddof": 1,
+      "colleague_included": false,
+      "per_scene": {
+        "102344457": {
+          "acoustic": {
+            "n": 6,
+            "mean_delta": 0.24724264705882354,
+            "sample_sd": 0.010575845487972444,
+            "min_delta": 0.23345588235294118,
+            "all_positive": true,
+            "mean_gt_sample_sd": true
+          },
+          "fused": {
+            "n": 6,
+            "mean_delta": 0.13848039215686275,
+            "sample_sd": 0.02524926198288789,
+            "min_delta": 0.11029411764705882,
+            "all_positive": true,
+            "mean_gt_sample_sd": true
+          }
+        },
+        "105515448_173104512": {
+          "acoustic": {
+            "n": 6,
+            "mean_delta": 0.3819444444444444,
+            "sample_sd": 0.020098138848788593,
+            "min_delta": 0.34791666666666665,
+            "all_positive": true,
+            "mean_gt_sample_sd": true
+          },
+          "fused": {
+            "n": 6,
+            "mean_delta": 0.2833333333333333,
+            "sample_sd": 0.02969754946867576,
+            "min_delta": 0.225,
+            "all_positive": true,
+            "mean_gt_sample_sd": true
+          }
+        },
+        "108736737_177263406": {
+          "acoustic": {
+            "n": 6,
+            "mean_delta": 0.1821078431372549,
+            "sample_sd": 0.016906435648020128,
+            "min_delta": 0.15441176470588236,
+            "all_positive": true,
+            "mean_gt_sample_sd": true
+          },
+          "fused": {
+            "n": 6,
+            "mean_delta": 0.14387254901960783,
+            "sample_sd": 0.01486434235299638,
+            "min_delta": 0.12205882352941176,
+            "all_positive": true,
+            "mean_gt_sample_sd": true
+          }
+        }
+      },
+      "passed": true,
+      "failures": []
+    },
+    "per_scene_by_paired_training_seed": {
+      "102344457": {
+        "acoustic": {
+          "n": 3,
+          "mean_delta": 0.24724264705882354,
+          "sample_sd": 0.005590774384465265,
+          "min_delta": 0.24356617647058823,
+          "all_positive": true,
+          "mean_gt_sample_sd": true
+        },
+        "fused": {
+          "n": 3,
+          "mean_delta": 0.13848039215686275,
+          "sample_sd": 0.026596243154669987,
+          "min_delta": 0.1213235294117647,
+          "all_positive": true,
+          "mean_gt_sample_sd": true
+        }
+      },
+      "105515448_173104512": {
+        "acoustic": {
+          "n": 3,
+          "mean_delta": 0.3819444444444444,
+          "sample_sd": 0.017190130270120223,
+          "min_delta": 0.3645833333333333,
+          "all_positive": true,
+          "mean_gt_sample_sd": true
+        },
+        "fused": {
+          "n": 3,
+          "mean_delta": 0.2833333333333333,
+          "sample_sd": 0.018951463956937743,
+          "min_delta": 0.26145833333333335,
+          "all_positive": true,
+          "mean_gt_sample_sd": true
+        }
+      },
+      "108736737_177263406": {
+        "acoustic": {
+          "n": 3,
+          "mean_delta": 0.1821078431372549,
+          "sample_sd": 0.018075876536757143,
+          "min_delta": 0.16176470588235295,
+          "all_positive": true,
+          "mean_gt_sample_sd": true
+        },
+        "fused": {
+          "n": 3,
+          "mean_delta": 0.14387254901960783,
+          "sample_sd": 0.003061273528626666,
+          "min_delta": 0.14044117647058824,
+          "all_positive": true,
+          "mean_gt_sample_sd": true
+        }
+      }
+    },
+    "per_scene_by_training_arm": {
+      "control": {
+        "102344457": {
+          "acoustic": {
+            "n": 3,
+            "mean_delta": 0.2555147058823529,
+            "sample_sd": 0.0066278516093088114,
+            "min_delta": 0.25,
+            "all_positive": true,
+            "mean_gt_sample_sd": true
+          },
+          "fused": {
+            "n": 3,
+            "mean_delta": 0.1366421568627451,
+            "sample_sd": 0.03508734877995199,
+            "min_delta": 0.11029411764705882,
+            "all_positive": true,
+            "mean_gt_sample_sd": true
+          }
+        },
+        "105515448_173104512": {
+          "acoustic": {
+            "n": 3,
+            "mean_delta": 0.3923611111111111,
+            "sample_sd": 0.01048588116009828,
+            "min_delta": 0.38125,
+            "all_positive": true,
+            "mean_gt_sample_sd": true
+          },
+          "fused": {
+            "n": 3,
+            "mean_delta": 0.2951388888888889,
+            "sample_sd": 0.008673608331108886,
+            "min_delta": 0.28541666666666665,
+            "all_positive": true,
+            "mean_gt_sample_sd": true
+          }
+        },
+        "108736737_177263406": {
+          "acoustic": {
+            "n": 3,
+            "mean_delta": 0.1843137254901961,
+            "sample_sd": 0.013343781949819798,
+            "min_delta": 0.16911764705882354,
+            "all_positive": true,
+            "mean_gt_sample_sd": true
+          },
+          "fused": {
+            "n": 3,
+            "mean_delta": 0.15490196078431373,
+            "sample_sd": 0.008099368451891322,
+            "min_delta": 0.14558823529411766,
+            "all_positive": true,
+            "mean_gt_sample_sd": true
+          }
+        }
+      },
+      "twin": {
+        "102344457": {
+          "acoustic": {
+            "n": 3,
+            "mean_delta": 0.23897058823529413,
+            "sample_sd": 0.0055147058823529355,
+            "min_delta": 0.23345588235294118,
+            "all_positive": true,
+            "mean_gt_sample_sd": true
+          },
+          "fused": {
+            "n": 3,
+            "mean_delta": 0.1403186274509804,
+            "sample_sd": 0.018776413536819324,
+            "min_delta": 0.12683823529411764,
+            "all_positive": true,
+            "mean_gt_sample_sd": true
+          }
+        },
+        "105515448_173104512": {
+          "acoustic": {
+            "n": 3,
+            "mean_delta": 0.3715277777777778,
+            "sample_sd": 0.02396588045380194,
+            "min_delta": 0.34791666666666665,
+            "all_positive": true,
+            "mean_gt_sample_sd": true
+          },
+          "fused": {
+            "n": 3,
+            "mean_delta": 0.27152777777777776,
+            "sample_sd": 0.04137047502390687,
+            "min_delta": 0.225,
+            "all_positive": true,
+            "mean_gt_sample_sd": true
+          }
+        },
+        "108736737_177263406": {
+          "acoustic": {
+            "n": 3,
+            "mean_delta": 0.17990196078431372,
+            "sample_sd": 0.022845451368100077,
+            "min_delta": 0.15441176470588236,
+            "all_positive": true,
+            "mean_gt_sample_sd": true
+          },
+          "fused": {
+            "n": 3,
+            "mean_delta": 0.13284313725490196,
+            "sample_sd": 0.011037578675684017,
+            "min_delta": 0.12205882352941176,
+            "all_positive": true,
+            "mean_gt_sample_sd": true
+          }
+        }
+      }
+    },
+    "all_reverse_controls_negative": true,
+    "win_grade": 2
+  }
 }

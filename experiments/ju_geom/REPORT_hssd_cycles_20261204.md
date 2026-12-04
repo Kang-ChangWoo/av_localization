@@ -1,7 +1,7 @@
-WIN: 1 | HSSD 가구 포함 bank 3/3 scene 재현, GT-depth fused +16.13 pt | src: av_localization/experiments/ju_geom/results/furnished_bank_cycle19.json
+WIN: 2 | 3 scene × 6 encoder seed 재현; test-time floorplan에 가구가 필요한 oracle | src: av_localization/experiments/ju_geom/results/furnished_bank_cycle19.json
 # HSSD 오디오–비전 위치 추정 · 창우님께
 
-융합 규칙 변경은 Kill이다. 테스트 성능의 큰 차이는 학습 scene을 늘렸을 때 나타났고, 같은 규모에서 자체 모델의 fused R@1m은 동료 모델보다 1.1 pt 낮았다. 그다음 남은 병목은 가구가 있는 관측 질의와 빈 floorplan bank 간의 불일치였다. Encoder와 특징 수정의 재현 가능한 이득은 약 +1 pt에 머물렀다. Cycle 19에서는 가구를 bank에 넣자 세 val scene에서 사전등록한 acoustic 기준을 통과했고 GT-depth fused macro가 +16.13 pt 올랐다. Go이며 WIN 1이다. 훈련 시드 3개 기준은 충족하지 않았다.
+융합 규칙 변경은 Kill이다. 테스트 성능의 큰 차이는 학습 scene을 늘렸을 때 나타났고, 같은 규모에서 자체 모델의 fused R@1m은 동료 모델보다 1.1 pt 낮았다. 그다음 남은 병목은 가구가 있는 관측 질의와 빈 floorplan bank 간의 불일치였다. Encoder와 특징 수정의 재현 가능한 이득은 약 +1 pt에 머물렀다. Cycle 19에서는 가구를 bank에 넣자 세 val scene에서 사전등록한 acoustic 기준을 통과했고 GT-depth fused macro가 +16.13 pt 올랐다. Go이며 WIN 2다. Cycle 13의 control·twin 두 arm에서 seed 0·1·2의 체크포인트 여섯 개가 각 scene에서 acoustic +10 pt 이상과 fused 양수를 재현했다. 각 scene에서 두 지표의 평균 Δ는 체크포인트 간 표본 SD를 넘었다.
 
 | 비교 | 검증한 수치 | JSON 출처 |
 |---|---|---|
