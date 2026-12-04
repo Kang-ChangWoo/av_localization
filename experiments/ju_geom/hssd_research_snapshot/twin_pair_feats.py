@@ -26,9 +26,20 @@ def one(split, scene, sched_path):
     if out.exists():
         return
     q = json.loads((ROOT / sched_path).read_text())["queries"]
+    def safe(path, roll):
+        try:
+            return query_feats(path, roll)
+        except ValueError:          # short/silent RIR: drop the pair (same policy as the colleague's extractor)
+            return None
     with ThreadPoolExecutor(24) as ex:
-        of = list(ex.map(lambda x: query_feats(ROOT / x["observed_rir_path"], x["channel_roll"]), q))
-        tf = list(ex.map(lambda x: query_feats(ROOT / x["fp_rir_path"], x["channel_roll"]), q))
+        of = list(ex.map(lambda x: safe(ROOT / x["observed_rir_path"], x["channel_roll"]), q))
+        tf = list(ex.map(lambda x: safe(ROOT / x["fp_rir_path"], x["channel_roll"]), q))
+    keep = [i for i in range(len(q)) if of[i] is not None and tf[i] is not None]
+    if len(keep) < len(q):
+        print("skipped", len(q) - len(keep), "of", len(q), "pairs in", scene, flush=True)
+    q = [q[i] for i in keep]; of = [of[i] for i in keep]; tf = [tf[i] for i in keep]
+    if not q:
+        return
     out.parent.mkdir(parents=True, exist_ok=True)
     np.savez(out, E_o=np.stack([f[0] for f in of]), C_o=np.stack([f[1] for f in of]), N_o=np.stack([f[2] for f in of]),
              E_t=np.stack([f[0] for f in tf]), C_t=np.stack([f[1] for f in tf]), N_t=np.stack([f[2] for f in tf]),
