@@ -11,24 +11,24 @@ import numpy as np
 
 from common import OUT, paired_ci, save_npz_atomic
 from render_furnished_bank import (
-    BANK_SCHEDULE, DEST, LITE, OBS_SCHEDULE, SCENE, SCHEDULE_NAME, read_json, record_path, sha,
+    DEST, SCENE, SCHEDULE_NAME, read_json, record_path, scene_paths, sha,
 )
 
-ENVELOPE = LITE.with_name(f"{SCENE}_env.npz")
-TWINS = OUT / "twin_pairs_feat/val" / f"{SCENE}.npz"
 TWIN_CKPT = OUT / "colleague_ft/twin_s0/ep4.pt"
 RESULT = DEST / "eval.json"
-FEATURES = DEST / "bank_features.npz"
 
 
-def checked_paths():
-    bank, observed = read_json(BANK_SCHEDULE), read_json(OBS_SCHEDULE)
+def checked_paths(scene=SCENE):
+    inputs = scene_paths(scene)
+    bank, observed = read_json(inputs.bank), read_json(inputs.observed)
     centres = np.asarray([p["centre_xyz_m"] for p in bank["positions"]], dtype=np.float32)
     queries = observed["queries"]
     q_xyz = np.asarray([q["centre_xyz_m"] for q in queries], dtype=np.float32)
     q_yaw = np.asarray([q["world_yaw_deg"] for q in queries], dtype=np.float32)
     q_roll = np.asarray([q["channel_roll"] for q in queries])
-    with np.load(LITE) as lite, np.load(ENVELOPE) as envelope, np.load(TWINS) as twins:
+    with (np.load(inputs.lite) as lite,
+          np.load(inputs.lite.with_name(f"{scene}_env.npz")) as envelope,
+          np.load(OUT / "twin_pairs_feat/val" / f"{scene}.npz") as twins):
         np.testing.assert_array_equal(lite["xyz"], centres)
         np.testing.assert_array_equal(lite["q_xyz"], q_xyz)
         np.testing.assert_array_equal(lite["q_yaw"], q_yaw)
@@ -39,22 +39,23 @@ def checked_paths():
             raise ValueError("The fixed pilot experiment requires every bank cell and query")
     if not TWIN_CKPT.is_file():
         raise FileNotFoundError(TWIN_CKPT)
-    return [record_path(DEST, p["pose_id"]) for p in bank["positions"]]
+    return [record_path(inputs.dest, p["pose_id"], scene) for p in bank["positions"]]
 
 
-def build_features(paths, workers):
-    schedule_path = DEST / SCHEDULE_NAME
+def build_features(paths, workers, scene=SCENE):
+    inputs = scene_paths(scene)
+    schedule_path = inputs.dest / SCHEDULE_NAME
     schedule = read_json(schedule_path)
-    status = read_json(DEST / "run/status.json")
+    status = read_json(inputs.dest / "run/status.json")
     if status["status"] != "complete" or status["total_records"] != len(paths):
         raise ValueError("Complete the verified furnished-bank render before evaluation")
-    if (schedule["scene_id"] != SCENE or schedule["split"] != "val"
-            or schedule["bank_source_sha256"] != sha(BANK_SCHEDULE)
-            or schedule["observed_schedule_sha256"] != sha(OBS_SCHEDULE)):
+    if (schedule["scene_id"] != scene or schedule["split"] != "val"
+            or schedule["bank_source_sha256"] != sha(inputs.bank)
+            or schedule["observed_schedule_sha256"] != sha(inputs.observed)):
         raise ValueError("Furnished-bank provenance disagrees with the preregistered inputs")
     if any(p["base_headings"] != [0] for p in schedule["positions"]):
         raise ValueError("Furnished bank must contain exactly one physical heading per cell")
-    if [record_path(DEST, p["pose_id"]) for p in schedule["positions"]] != paths:
+    if [record_path(inputs.dest, p["pose_id"], scene) for p in schedule["positions"]] != paths:
         raise ValueError("Furnished pose IDs differ from the fixed pilot grid or its order")
 
     from colleague_encoder_eval import env_extract, extract
@@ -75,18 +76,21 @@ def build_features(paths, workers):
     with ThreadPoolExecutor(workers) as executor:
         arrays = list(executor.map(partial(read_record, schedule_hash=digest), paths, schedule["positions"]))
     features = [np.stack(values).astype(np.float16) for values in zip(*arrays)]
-    with np.load(LITE) as lite:
+    with np.load(inputs.lite) as lite:
         xyz = lite["xyz"]
     np.testing.assert_array_equal(xyz, np.asarray([p["centre_xyz_m"] for p in schedule["positions"]], np.float32))
-    save_npz_atomic(FEATURES, energy=features[0], coherence=features[1], envelope=features[2],
-                    xyz=xyz, valid=np.ones(len(paths), dtype=bool))
+    save_npz_atomic(inputs.dest / "bank_features.npz", energy=features[0], coherence=features[1],
+                    envelope=features[2], xyz=xyz, valid=np.ones(len(paths), dtype=bool), schedule_sha256=digest)
     return features, xyz, digest
 
 
 def evaluate(furnished, xyz):
     from eval_colleague_ckpt import enc, get_model, rolled
 
-    with np.load(LITE) as lite, np.load(ENVELOPE) as envelope, np.load(TWINS) as twins:
+    lite_path = scene_paths(SCENE).lite
+    with (np.load(lite_path) as lite,
+          np.load(lite_path.with_name(f"{SCENE}_env.npz")) as envelope,
+          np.load(OUT / "twin_pairs_feat/val" / f"{SCENE}.npz") as twins):
         floorplan = (lite["energy"], lite["coherence"], envelope["envelope"])
         observed = (lite["q_energy"], lite["q_coherence"], envelope["q_envelope"])
         twin_query = tuple(twins[f"{key}_t"].astype(np.float16) for key in ("E", "C", "N"))

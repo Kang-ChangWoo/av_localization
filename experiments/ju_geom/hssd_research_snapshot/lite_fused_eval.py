@@ -21,7 +21,6 @@ JU = Path(__file__).resolve().parents[1]
 ROOT = JU / "workspace" / "hssd_root"
 SNAP = ROOT / "AcousticContrastive/tools/full_dense_val/ccc4a5b23d16a997"
 sys.path.insert(0, str(SNAP)); sys.path.insert(1, str(JU / "hssd_research")); sys.path.insert(2, str(JU / "code"))
-from acoustic_branch.features import roll_features
 from common import OUT, V1, load_scene
 from eval_colleague_ckpt import get_model, get_pair, enc, rolled
 
@@ -32,17 +31,33 @@ def z(x):
     x = x.reshape(len(x), -1).astype(np.float32); return (x - x.mean(1, keepdims=True)) / (x.std(1, keepdims=True) + 1e-6)
 
 
-def scene_lite(m, s, vision="vgt", mb=None, vision_dir=LITE):
+def scene_lite_matrices(m, s, vision="vgt", mb=None, vision_dir=LITE, bank_dir=None, twin_features=None):
     mb = mb or m
-    d = np.load(LITE / f"{s}.npz"); n = np.load(LITE / f"{s}_env.npz"); v = np.load(vision_dir / f"{s}_{vision}.npz")
-    bv = d["valid"] & n["valid"]; qv = d["q_valid"] & n["q_valid"] & v["valid"]
-    E, C, N = d["energy"][bv], d["coherence"][bv], n["envelope"][bv]
-    bank = np.stack([enc(mb, *rolled(E, C, N, r)) for r in range(6)], 1)                     # (cells,6,D)
-    q = enc(m, d["q_energy"][qv], d["q_coherence"][qv], n["q_envelope"][qv])
+    with (np.load(LITE / f"{s}.npz") as d, np.load(LITE / f"{s}_env.npz") as n,
+          np.load(vision_dir / f"{s}_{vision}.npz") as v):
+        bv = d["valid"] & n["valid"]; qv = d["q_valid"] & n["q_valid"] & v["valid"]
+        if bank_dir is None:
+            E, C, N = d["energy"][bv], d["coherence"][bv], n["envelope"][bv]
+        else:
+            with np.load(bank_dir / s / "bank_features.npz") as furnished:
+                np.testing.assert_array_equal(furnished["xyz"], d["xyz"])
+                np.testing.assert_array_equal(furnished["valid"], bv)
+                E, C, N = (furnished[key][bv] for key in ("energy", "coherence", "envelope"))
+        q = enc(m, d["q_energy"][qv], d["q_coherence"][qv], n["q_envelope"][qv])
+        Vs = v["scores"][qv][:, bv][:, :, YAWBINS]
+        xy = d["xyz"][bv][:, [0, 2]]
+        qx = d["q_xyz"][qv][:, [0, 2]]
+    bank = np.stack([enc(mb, *rolled(E, C, N, r)) for r in range(6)], 1)
     A = np.einsum("chd,qd->qch", bank, q)                                                   # (q,cells,6)
-    Vs = v["scores"][qv][:, bv][:, :, YAWBINS]                                              # (q,cells,6)
-    xy = d["xyz"][bv][:, [0, 2]]; qx = d["q_xyz"][qv][:, [0, 2]]
-    return A, Vs, xy, qx
+    T = None
+    if twin_features is not None:
+        twin = enc(m, *(values[qv] for values in twin_features))
+        T = np.einsum("chd,qd->qch", bank, twin)
+    return A, Vs, xy, qx, T
+
+
+def scene_lite(m, s, vision="vgt", mb=None, vision_dir=LITE, bank_dir=None):
+    return scene_lite_matrices(m, s, vision, mb, vision_dir, bank_dir)[:4]
 
 
 def ok_grid(A, Vs, xy, qx):
@@ -55,8 +70,11 @@ def ok_grid(A, Vs, xy, qx):
 def main():
     p = argparse.ArgumentParser(description=__doc__); p.add_argument("--ckpts", nargs="+", default=["colleague=colleague"]); p.add_argument("--tag", default="")
     p.add_argument("--vision", choices=("vgt", "vpred"), default="vgt")
+    p.add_argument("--bank-dir", type=Path, help="Use <bank-dir>/<val-scene>/bank_features.npz with the original lite query and vision data.")
     p.add_argument("--check", action="store_true"); a = p.parse_args()
     if a.check:
+        if a.bank_dir is not None:
+            p.error("--check uses the original floorplan bank")
         m = get_model("colleague")
         for e in json.loads((V1 / "bank_index.json").read_text())["scenes"]:
             if e["split"] != "val":
@@ -71,7 +89,14 @@ def main():
         return
     res = {}; ref = None; (OUT / "lite_fused_perscene").mkdir(exist_ok=True)
     vision_dir = LITE / "vision_pred" if a.vision == "vpred" else LITE
-    if a.vision == "vpred":
+    if a.bank_dir is not None:
+        val = json.loads((ROOT / "manifests/scene_splits_v1.json").read_text())["val"]
+        scenes = sorted(scene for scene in val if (a.bank_dir / scene / "bank_features.npz").is_file())
+        if not scenes:
+            p.error(f"No validation bank_features.npz files found under {a.bank_dir}")
+        if not all((vision_dir / f"{scene}_{a.vision}.npz").is_file() for scene in scenes):
+            p.error("Vision scores are missing for one or more furnished banks")
+    elif a.vision == "vpred":
         scenes = sorted(json.loads((ROOT / "manifests/scene_splits_v1.json").read_text())["val"])
         missing = [scene for scene in scenes if not all(path.is_file() for path in (
             vision_dir / f"{scene}_vpred.npz", LITE / f"{scene}_env.npz", LITE / f"{scene}.npz"
@@ -83,7 +108,7 @@ def main():
     for spec in a.ckpts:
         name, path = spec.split("=", 1); m, mb = get_pair(path); per = {}
         for s in scenes:
-            per[s] = ok_grid(*scene_lite(m, s, vision=a.vision, mb=mb, vision_dir=vision_dir))
+            per[s] = ok_grid(*scene_lite(m, s, vision=a.vision, mb=mb, vision_dir=vision_dir, bank_dir=a.bank_dir))
         macro = np.mean([v.mean(0) for v in per.values()], 0); j = int(np.argmax(macro))
         r = dict(n_scenes=len(per), acoustic_macro=float(macro[-1]), vision_macro=float(macro[0]), fused_best_w=float(W[j]), fused_macro=float(macro[j]), fused_w015=float(macro[3]),
                  per_scene_fused={s: float(v[:, j].mean()) for s, v in per.items()})

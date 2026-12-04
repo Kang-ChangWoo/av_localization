@@ -23,7 +23,7 @@ BOARD = Path("/root/lab-gpu-board")
 KST = timezone(timedelta(hours=9))
 MARK = "## 관측 결과"
 GPU_JOBS = {"q2": "02_cycle13_seeds34", "q3": "03_scaled116_seeds23", "q4": "04_scratch40"}
-CYCLE_IDS = {"q2": "1343", "q3": "1344", "q4": "1345", "cycle18": "1500"}
+CYCLE_IDS = {"q2": "1343", "q3": "1344", "q4": "1345", "cycle18": "1500", "cycle19": "1700"}
 TRAILER = "Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
 
 
@@ -46,7 +46,9 @@ def close_report(cycle, grade, headline, body, sources):
     report = CYCLES / name
     mirror = MIRROR / "cycles" / name
     archived = [(path, MIRROR / "results" / filename) for path, filename in sources]
-    log = OUT / "logs/render_furnished_bank.log" if cycle == "cycle18" else JU / "queue/logs" / f"{GPU_JOBS[cycle]}.log"
+    logs = {"cycle18": OUT / "logs/render_furnished_bank.log",
+            "cycle19": OUT / "logs/furnished_bank_cycle19_waiter.log"}
+    log = logs[cycle] if cycle in logs else JU / "queue/logs" / f"{GPU_JOBS[cycle]}.log"
     src = (archived[0][1] if archived else log).relative_to(JU)
     title = f"WIN: {grade} | {headline} | src: {src}\n"
     with (Path(tempfile.gettempdir()) / "av_localization_ju-cycle-reports.lock").open("a") as lock:
@@ -311,7 +313,7 @@ def follow(cycle):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("cycle", choices=CYCLE_IDS)
+    parser.add_argument("cycle", choices=(*GPU_JOBS, "cycle18"))
     parser.add_argument("--wait", action="store_true")
     args = parser.parse_args()
     if args.wait:
