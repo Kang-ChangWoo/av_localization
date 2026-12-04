@@ -1,7 +1,7 @@
-WIN: 1 | HSSD 가구 포함 bank oracle 단일 scene +18.97 pt, 3-scene acoustic·fused 확인 중 | src: av_localization/experiments/ju_geom/results/furnished_bank_cycle18.json
+WIN: 2 | HSSD 가구 포함 bank 3/3 scene 재현, GT-depth fused +16.13 pt | src: av_localization/experiments/ju_geom/results/furnished_bank_cycle19.json
 # HSSD 오디오–비전 위치 추정 · 창우님께
 
-융합 규칙 변경은 Kill이다. 테스트 성능의 큰 차이는 학습 scene을 늘렸을 때 나타났고, 같은 규모에서는 동료 모델과 fused 성능이 동등했다. 그다음 남은 병목은 가구가 있는 관측 질의와 빈 floorplan bank 간의 불일치였다. Encoder와 특징 수정의 재현 가능한 이득은 약 +1 pt에 머물렀다. 가구를 bank에 넣자 단일 val scene에서 약 +19 pt를 얻었고, Cycle 19에서 재현성과 fused 효과를 확인 중이다.
+융합 규칙 변경은 Kill이다. 테스트 성능의 큰 차이는 학습 scene을 늘렸을 때 나타났고, 같은 규모에서는 동료 모델과 fused 성능이 동등했다. 그다음 남은 병목은 가구가 있는 관측 질의와 빈 floorplan bank 간의 불일치였다. Encoder와 특징 수정의 재현 가능한 이득은 약 +1 pt에 머물렀다. 가구를 bank에 넣자 단일 val scene에서 약 +19 pt를 얻었고, Cycle 19에서 세 val scene의 acoustic 기준을 모두 통과했고 GT-depth fused macro가 +16.13 pt 올랐다.
 
 | 비교 | 검증한 수치 | JSON 출처 |
 |---|---|---|
@@ -13,6 +13,6 @@ WIN: 1 | HSSD 가구 포함 bank oracle 단일 scene +18.97 pt, 3-scene acoustic
 
 **반증한 가설**은 적응형 융합이나 현재의 encoder·특징 수정만으로 큰 가구 불일치 격차를 닫을 수 있다는 것이다. 가구가 없는 twin query를 furnished bank에 넣었을 때의 하락도 형상 일치의 역할을 뒷받침한다.
 
-**남은 불확실성**은 scene 간 재현, GT-depth 융합 효과, 예측 depth와 test split으로의 전이, 그리고 가구와 native stage 차이의 개별 기여다.
+**남은 불확실성**은 추가 scene에서의 재현, 예측 depth와 test split으로의 전이, 그리고 가구와 native stage 차이의 개별 기여다.
 
 **결정 요청**은 test-time floorplan의 입력 계약이다. 가구 형상을 확보할 수 있다면 Cycle 19 판정으로 furnished 입력의 투자 가치를 정한다. 빈 floorplan만 제공되는 조건을 유지한다면 가구 포함 oracle은 상한으로 두고 floorplan-only 성능과 개선 방향을 따로 판단한다.
