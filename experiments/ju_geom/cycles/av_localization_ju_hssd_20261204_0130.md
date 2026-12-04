@@ -48,3 +48,12 @@
 | **116 scene, 다수 negative, best ep 2** | **39.1** | **+17.7 [+14.7, +20.7]** | 19/19 | **31.3%** |
 - 대조 arm은 6 epoch 종료(best ep 3; 이후 완만한 하락). 처치 arm은 ep 3~4에서 ep 2 아래(acoustic 48.0~48.5, fused 79.3~79.8)로 과적합 시작 → ep 2가 best로 확정될 가능성이 큼.
 - negative 수의 순효과(데이터 규모 고정): lite macro +3.0, val acoustic +1.1, val fused +2.0, 원거리 혼동 −3.5 pt.
+
+### 사이클 8 중간 (2026-12-04 04:20 KST): H6 밀집 negative, H7 gate 재시험
+| encoder | val acoustic / fused (3 scene) | 19 lite macro R@1m | Δ vs 고정 [CI] |
+|---|---|---|---|
+| 116 scene 다수 negative, best ep 5 (사전 규칙: val acoustic) | 50.5 / 78.9 | **40.5** | +19.0 [+16.2, +22.1] |
+| 116 scene 다수 negative, ep 2 (fused 최고 80.2) | 49.2 / 80.2 | 39.1 | +17.7 |
+| **H6**: + 밀집 negative(scene당 ≤2,000 추가, step당 512 표본), best ep 2 | 50.5 / 78.9 | 39.5 | +18.1 |
+- H6 vs many116 best: lite macro **−1.0** → 사전 기준(≥+2 Go / +0.5~+2 Pivot / ≤+0.5 Kill)으로 **Kill(잠정; H6 epoch 3~6 진행 중, best가 바뀌면 갱신)**. step당 negative 수가 512로 같아서 pool만 커진 효과는 없다는 해석. 더 큰 step당 bank(≥2,048)는 CPU 비용 4배라 보류.
+- **H7**: 새 encoder(ep 2 embedding) 위에서 고정 w(val 선택 0.10) test fused **68.1**(고정 encoder 63.1 대비 +5.0). 쿼리 gate 3 seed 67.8 / 68.1 / 68.0(평균 −0.1), 후보 gate 첫 seed 68.1(0.0) → acoustic이 좋아져도 적응형 비율은 이득 없음(사이클 0 결론 유지).
