@@ -23,7 +23,7 @@ SNAP = ROOT / "AcousticContrastive/tools/full_dense_val/ccc4a5b23d16a997"
 sys.path.insert(0, str(SNAP)); sys.path.insert(1, str(JU / "hssd_research")); sys.path.insert(2, str(JU / "code"))
 from acoustic_branch.features import roll_features
 from common import OUT, V1, load_scene
-from eval_colleague_ckpt import get_model, enc, rolled
+from eval_colleague_ckpt import get_model, get_pair, enc, rolled
 
 LITE = OUT / "lite_val"; W = np.round(np.arange(0, 1.0001, 0.05), 2); YAWBINS = np.array([0, 6, 12, 18, 24, 30])   # roll r -> yaw 60r -> bin 6r
 
@@ -32,11 +32,12 @@ def z(x):
     x = x.reshape(len(x), -1).astype(np.float32); return (x - x.mean(1, keepdims=True)) / (x.std(1, keepdims=True) + 1e-6)
 
 
-def scene_lite(m, s, vision="vgt"):
+def scene_lite(m, s, vision="vgt", mb=None):
+    mb = mb or m
     d = np.load(LITE / f"{s}.npz"); n = np.load(LITE / f"{s}_env.npz"); v = np.load(LITE / f"{s}_{vision}.npz")
     bv = d["valid"] & n["valid"]; qv = d["q_valid"] & n["q_valid"] & v["valid"]
     E, C, N = d["energy"][bv], d["coherence"][bv], n["envelope"][bv]
-    bank = np.stack([enc(m, *rolled(E, C, N, r)) for r in range(6)], 1)                      # (cells,6,D)
+    bank = np.stack([enc(mb, *rolled(E, C, N, r)) for r in range(6)], 1)                     # (cells,6,D)
     q = enc(m, d["q_energy"][qv], d["q_coherence"][qv], n["q_envelope"][qv])
     A = np.einsum("chd,qd->qch", bank, q)                                                   # (q,cells,6)
     Vs = v["scores"][qv][:, bv][:, :, YAWBINS]                                              # (q,cells,6)
@@ -69,12 +70,12 @@ def main():
         return
     res = {}; ref = None; (OUT / "lite_fused_perscene").mkdir(exist_ok=True)
     for spec in a.ckpts:
-        name, path = spec.split("=", 1); m = get_model(path); per = {}
+        name, path = spec.split("=", 1); m, mb = get_pair(path); per = {}
         for f in sorted(LITE.glob("*_vgt.npz")):
             s = f.stem[:-4]
             if not (LITE / f"{s}_env.npz").exists():
                 continue
-            per[s] = ok_grid(*scene_lite(m, s))
+            per[s] = ok_grid(*scene_lite(m, s, mb=mb))
         macro = np.mean([v.mean(0) for v in per.values()], 0); j = int(np.argmax(macro))
         r = dict(n_scenes=len(per), acoustic_macro=float(macro[-1]), vision_macro=float(macro[0]), fused_best_w=float(W[j]), fused_macro=float(macro[j]), fused_w015=float(macro[3]),
                  per_scene_fused={s: float(v[:, j].mean()) for s, v in per.items()})

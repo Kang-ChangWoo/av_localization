@@ -25,11 +25,20 @@ from colleague_encoder_eval import load_model, assemble
 W = np.round(np.arange(0, 1.0001, 0.05), 2)
 
 
-def get_model(path):
+def get_model(path, key="model"):
     m = load_model()
     if path != "colleague":
-        m.load_state_dict(torch.load(path, map_location="cpu", weights_only=False)["model"])
+        st = torch.load(path, map_location="cpu", weights_only=False)
+        m.load_state_dict(st[key] if st.get(key) is not None else st["model"])
     return m.eval()
+
+
+def get_pair(spec):
+    """'query_ckpt' -> (m, m); 'query_ckpt:bank' -> query tower from ckpt, bank tower from the ckpt's saved bank state
+    (or the colleague weights when the ckpt has none, i.e. query-only fine-tuning)."""
+    if spec.endswith(":bank"):
+        q = get_model(spec[:-5]); b = get_model(spec[:-5], key="bank") if torch.load(spec[:-5], map_location="cpu", weights_only=False).get("bank") is not None else get_model("colleague"); return q, b
+    m = get_model(spec); return m, m
 
 
 @torch.no_grad()
