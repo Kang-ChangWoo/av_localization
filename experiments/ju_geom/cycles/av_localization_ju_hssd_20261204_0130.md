@@ -75,7 +75,7 @@
 - 해석(잠정): 사이클 7의 큰 이득은 "scene 수 12 → 116"이 거의 전부이며, 이는 동료가 이미 확보한 것이다. scene 내 다수 negative 설계의 **순효과는 같은 데이터 규모의 동료 모델과 비교했을 때 0에 가깝다**(fused 기준 −1~−2, lite 기준 아래 표). 사이클 7의 과학적 기여는 (i) 이 사실을 분해해 보인 것, (ii) 12 scene에서 8-way mined negative가 왜 망가지는지(근접 hard negative) 가설, (iii) 19 scene 판정 도구이지, 새로운 encoder 성능이 아니다.
 - 조치: 이후 모든 encoder 비교의 기준선은 동료의 full_scene_v1 best로 바꾼다. 그 모델의 test fused(1회)를 위해 test bank embedding을 생성 중이다.
 
-### 19 val scene lite, 동료 전체 scene encoder와의 paired 비교 (2026-12-04 06:45 KST)
+### 19 val scene lite, 동료 전체 scene encoder와의 paired 비교 (2026-12-04 04:05, 서버 시각)
 | encoder | lite macro R@1m | Δ vs 동료 [scene-cluster CI] | 동료보다 나은 scene |
 |---|---|---|---|
 | 동료 full_scene_v1 best (116 scene, 8-way mined, +envelope, GPU) | 38.6 (pilot 3: 45.5) | — | — |
@@ -84,3 +84,24 @@
 | 내 116 scene + 밀집 negative, ep 2 | 39.5 | +0.9 [−0.7, +2.4] | 13/19 |
 - 결론: 같은 scene 수에서 scene 내 다수 negative fine-tune은 동료의 원래 레시피 모델을 acoustic 단독으로 **+1.9(CI가 간신히 0 배제)** 앞서고, val 3 scene fused에서는 동료가 1~2 pt 앞선다(81.2 vs 79~80). 즉 **동등 수준**이며, 사이클 7의 +19(고정 대비)는 거의 전부 scene 수의 효과다. 사이클 7 보고서의 "Go"는 "데이터 규모가 지렛대"라는 뜻으로는 유지되지만, "새로운 학습 설계의 기여"로는 **Pivot**으로 정정한다.
 - 남은 일: 동료 모델 test fused 1회(진행 중) → 세 encoder(고정 / 동료 / 내 fine-tune)의 test 표로 사이클을 닫는다.
+
+### 사이클 7/8 마감: 세 encoder의 test 1회 평가 (2026-12-04 04:50, 서버 시각)
+w는 각 encoder의 **val 3 scene**에서 고른 값을 그대로 적용(test는 encoder당 1회). vision은 동일한 캐시 점수. n=1472 query.
+| encoder | w(val) | test fused R@1m | test acoustic R@1m | 5 m 초과 오류 | Δfused vs 고정 [CI] | Δacoustic vs 고정 [CI] |
+|---|---|---|---|---|---|---|
+| 고정 12 scene encoder (파일럿 헤드라인) | 0.10 | 63.1 | 24.5 | 47.1 | — | — |
+| **동료 full_scene_v1 (116 scene, 8-way mined, +envelope)** | 0.15 | **70.4** (w=.10: 69.8) | 40.9 | 33.3 | +7.3 [+5.4, +9.3] | +16.4 [+13.8, +19.1] |
+| 내 116 scene 다수 negative fine-tune ep5 (사이클 7) | 0.05 | 69.4 (w=.10: 70.0) | **43.1** | 31.3 | +6.2 [+4.2, +8.3] | +18.6 [+16.0, +21.3] |
+| 내 ep5 vs 동료 (paired) | | **−1.1 [−3.0, +0.8]** | **+2.2 [−0.5, +4.9]** | | | |
+- **판정: 동등(parity).** 사이클 7의 fine-tune은 동료의 기존 116 scene encoder와 test에서 fused −1.1, acoustic +2.2로 둘 다 CI가 0을 포함한다. 19 val scene lite(+1.9 [+0.3,+3.5])까지 합치면 "acoustic 단독은 아주 약간 낫고, fused는 같다". 따라서 **사이클 7의 +6.2는 새로운 학습 설계의 기여가 아니라 scene 수(12→116)의 기여**이며, 동료가 이미 확보한 것이다. 사이클 7 보고서의 Go 판정을 **Pivot으로 정정**한다(문서상 수정 완료).
+- 파일럿 보고서(REPORT_hssd_fusion_2026-10-21)의 헤드라인 63.1은 **약한 12 scene encoder** 기준이었다. 동료의 encoder를 그대로 꽂으면 같은 고정 w 융합으로 70.4가 나온다. 이후 모든 fusion 실험의 기준선은 70.4여야 한다.
+
+### H7(강한 encoder 위의 학습 gate) — Kill
+emb_many116(중간 epoch, 고정 w=.10 test 68.1) 위에서 query gate / candidate gate를 seed 3개씩 재학습(drift 로그로 학습 확인: 0.4→1.5).
+| gate | seed0 | seed1 | seed2 | 고정 w 대비 |
+|---|---|---|---|---|
+| query gate | 67.8 | 68.1 | 68.0 | −0.3 / 0.0 / −0.1 |
+| candidate gate | 68.1 | 67.4 | 68.1 | 0.0 / −0.7 / 0.0 |
+| 1:1 고정 | 57.9 | | | −10.2 |
+- encoder가 강해져도 adaptive gate는 고정 w와 같다. 사이클 2~5의 결론이 encoder를 바꿔도 유지됨 → **Kill**.
+- 상한(oracle) 재측정: query별 최적 w를 신이 알려줄 때 test fused는 고정 12 scene 63.1→78.8(+15.7), many116 68.1→82.3(+14.3). **상한은 encoder가 좋아져도 줄지 않는다**(약 +14~16). 그러나 그 방향(소리를 더 믿어야 하는지)은 특징으로 예측이 안 된다(사이클 2: 정확도 57% vs 다수결 58%). 즉 "큰 상한, 닿을 수 없는 상한"이 다시 확인됨.
