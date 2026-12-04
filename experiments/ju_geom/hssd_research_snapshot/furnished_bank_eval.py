@@ -58,7 +58,10 @@ def build_features(paths, workers, scene=SCENE):
     if [record_path(inputs.dest, p["pose_id"], scene) for p in schedule["positions"]] != paths:
         raise ValueError("Furnished pose IDs differ from the fixed pilot grid or its order")
 
-    from colleague_encoder_eval import env_extract, extract
+    from colleague_encoder_eval import FULL, env_extract, extract
+
+    # Match the checkpoint's training contract for finite RLR responses.
+    feature_config = read_json(FULL / "runs/energy_coherence_envelope_seed42/config.json")["features"]
 
     def read_record(path, pose, schedule_hash):
         meta = read_json(path.with_suffix(".json"))
@@ -69,7 +72,7 @@ def build_features(paths, workers, scene=SCENE):
         if meta["rir_sha256"] != sha(path):
             raise ValueError(f"Furnished RIR checksum mismatch: {path}")
         raw = np.load(path)
-        energy, coherence = extract(raw)
+        energy, coherence = extract(raw, feature_config)
         return energy, coherence, env_extract(raw)
 
     digest = sha(schedule_path)

@@ -10,7 +10,7 @@ import numpy as np
 
 from common import OUT, paired_ci
 from finish_hssd_followup import (
-    BOARD, CYCLE_IDS, MIRROR, REPO, close_report, git, interval, signed, write_verified,
+    BOARD, CYCLE_IDS, MIRROR, REPO, TRAILER, close_report, git, interval, signed, write_verified,
 )
 from furnished_bank_eval import TWIN_CKPT, build_features, checked_paths
 from lite_fused_eval import W, get_model, ok_grid, scene_lite_matrices
@@ -169,23 +169,51 @@ def report(data):
                        f"{100 * macro['floorplan']:.2f} → {100 * macro['furnished']:.2f}% ({signed(macro['delta'])} pt)")
     summary = (f"주판정 acoustic ≥ +10 pt {gate['acoustic_scenes_at_least_10pt']}/3, "
                f"fused 양수 {gate['fused_positive_scenes']}/3")
+    primary = data["encoders"]["colleague"]
+    scene_deltas = np.array([primary["per_scene"][s]["fused"]["delta"] for s in SCENES])
+    fused_mean, fused_sd = scene_deltas.mean(), scene_deltas.std(ddof=1)
+    grade = 2 if go and fused_mean > fused_sd else 1
     reverse = "모든 scene에서 예상대로 감소했다" if gate["reverse_control_negative_on_every_scene"] else "한 개 이상의 scene/encoder에서 예상 방향을 재현하지 못했다"
     body = "\n".join(table) + f"""
 
 floorplan에서 고정한 fused weight와 macro 결과는 {" / ".join(weights)}다. 표의 pooled CI는 묶은 질의 bootstrap이다.
 
+- 최초 detached 평가는 기본 extractor가 6,151 samples 미만인 RIR 두 개를 거부해 종료됐다. 동료 체크포인트의 학습 설정 `energy_complex_zero_tail_v2`로 평가해 원본 RIR과 고정 셀을 모두 보존했다.
 - 배운 점은 {summary}이다. 복제 단위는 사전 고정한 세 scene이다.
 - 음성 대조의 twin query 성능은 furnished bank에서 {reverse}.
 - 남은 불확실성은 새로운 test scene, 예측 depth와의 fused 성능, native stage 차이의 기여다. Test-time floorplan에 가구 형상이 필요하므로 검증 oracle로 해석한다.
-- 투자 판정은 **{decision}**이다."""
-    grade = 2 if go else 1
+- 투자 판정은 **{decision} / WIN {grade}**이다. 주지표 fused의 세 scene 평균은 {signed(fused_mean)} pt, scene 간 표본 SD는 {100 * fused_sd:.2f} pt이다."""
     close_report("cycle19", grade, f"Cycle 19 furnished bank {summary}, {decision}", body, [(RESULT, RESULT.name)])
-    if go:
-        report_file = MIRROR / "cycles" / f"av_localization_ju_hssd_20261204_{CYCLE_IDS['cycle19']}.md"
-        if any(path.stat().st_size > 5_000_000 for path in (report_file, MIRROR / "results" / RESULT.name)):
-            raise ValueError("Cycle 19 report or result exceeds the 5 MB publication limit")
-        git(REPO, "push", "origin", "ju/geom-acoustic")
-    return decision
+    return grade
+
+
+def publish_win2(data):
+    report_file = MIRROR / "cycles" / f"av_localization_ju_hssd_20261204_{CYCLE_IDS['cycle19']}.md"
+    if any(path.stat().st_size > 5_000_000 for path in (report_file, MIRROR / "results" / RESULT.name)):
+        raise ValueError("Cycle 19 report or result exceeds the 5 MB publication limit")
+    report_name = "REPORT_hssd_cycles_20261204.md"
+    consolidated, mirror = OUT / report_name, MIRROR / report_name
+    old = consolidated.read_text()
+    if mirror.read_text() != old:
+        raise ValueError("Consolidated report and mirror differ")
+    primary = data["encoders"]["colleague"]["scene_macro_fused"]
+    headline = (f"WIN: 2 | HSSD 가구 포함 bank 3/3 scene 재현, GT-depth fused {signed(primary['delta'])} pt | "
+                f"src: av_localization/experiments/ju_geom/results/{RESULT.name}")
+    _, _, body = old.partition("\n")
+    body = body.replace(
+        "Cycle 19에서 재현성과 fused 효과를 확인 중이다.",
+        f"Cycle 19에서 세 val scene의 acoustic 기준을 모두 통과했고 GT-depth fused macro가 {signed(primary['delta'])} pt 올랐다.",
+    ).replace("scene 간 재현, GT-depth 융합 효과, 예측 depth", "추가 scene에서의 재현, 예측 depth")
+    content = (headline + "\n" + body).encode()
+    if content != old.encode():
+        write_verified(consolidated, content)
+        write_verified(mirror, content)
+        path = str(mirror.relative_to(REPO))
+        git(REPO, "diff", "--check", "--", path)
+        git(REPO, "-c", "user.name=Claude (ju session)", "-c", "user.email=branden.c.w.kang@gmail.com",
+            "commit", "--only", "-m", "ju_geom: record Cycle 19 WIN 2 in consolidated report", "-m", TRAILER, "--", path)
+    git(REPO, "push", "origin", "ju/geom-acoustic")
+    publish_board("evaluated (Go / WIN 2)")
 
 
 def publish_board(decision):
@@ -222,11 +250,11 @@ def finalize():
     if any(codes.values()):
         close_report("cycle19", 0, "Cycle 19 렌더 미완료, 판정 보류",
                      f"렌더의 종료 코드는 `{codes}`이다. 고정된 셀을 전부 검증하지 못해 fused 및 acoustic 판정을 보류한다.", [])
-        publish_board("render incomplete")
         return
     data = read_json(RESULT) if RESULT.exists() else evaluate()
     print(json.dumps(data, indent=2), flush=True)
-    publish_board(f"evaluated ({report(data)})")
+    if report(data) == 2:
+        publish_win2(data)
 
 
 def main():
