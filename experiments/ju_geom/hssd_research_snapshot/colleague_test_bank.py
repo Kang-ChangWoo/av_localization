@@ -6,7 +6,7 @@ code, encodes on CPU, and writes outputs/hssd_research/emb_colleague/test/<scene
 in the (cells,36,128)/(n,128) layout used by test_eval_encoder-style scoring. Resumable per scene."""
 from __future__ import annotations
 
-import json, sys, time
+import argparse, json, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -25,7 +25,6 @@ from common import OUT, V1, load_scene
 from colleague_encoder_eval import load_model, query_feats, encode, assemble
 
 TEST_EVAL = ROOT / "AcousticContrastive/pilots/scene_subset_v1/corrected_yup_v2/evaluation"
-DEST = OUT / "emb_colleague" / "test"; DEST.mkdir(parents=True, exist_ok=True)
 
 
 def bank_feats(path):
@@ -34,11 +33,25 @@ def bank_feats(path):
 
 
 def main():
-    model = load_model()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ckpt", type=Path)
+    parser.add_argument("--tag", help="Separate embedding tag for a candidate checkpoint.")
+    args = parser.parse_args()
+    if bool(args.ckpt) != bool(args.tag):
+        parser.error("Specify --ckpt and --tag together for a candidate checkpoint.")
+    if args.tag == "colleague":
+        parser.error("Use a new tag for the candidate checkpoint.")
+    if args.ckpt is None:
+        model = load_model()
+    else:
+        from eval_colleague_ckpt import get_model
+        model = get_model(str(args.ckpt))
+    destination = OUT / f"emb_{args.tag or 'colleague'}" / "test"
+    destination.mkdir(parents=True, exist_ok=True)
     entries = json.loads((TEST_EVAL / "bank_index.json").read_text())["scenes"]
     for e in entries:
         s = e["scene_id"]; t0 = time.time()
-        if (DEST / f"{s}_obs.npy").exists():
+        if (destination / f"{s}_obs.npy").exists():
             continue
         sched = json.loads((ROOT / e["schedule_path"]).read_text()); pos = sched["positions"]
         d = load_scene(V1 / "score_cache" / "test" / s)
@@ -60,7 +73,7 @@ def main():
         with ThreadPoolExecutor(16) as ex:
             qf = list(ex.map(lambda x: query_feats(ROOT / x["observed_rir_path"], x["channel_roll"]), q))
         obs = encode(model, qf)
-        np.save(DEST / f"{s}_cand.npy", cand); np.save(DEST / f"{s}_obs.npy", obs)
+        np.save(destination / f"{s}_cand.npy", cand); np.save(destination / f"{s}_obs.npy", obs)
         print("done", s, cand.shape, obs.shape, f"{time.time() - t0:.0f}s", flush=True)
 
 

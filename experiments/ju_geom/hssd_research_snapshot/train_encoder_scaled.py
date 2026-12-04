@@ -4,7 +4,7 @@ scenes raise acoustic-only localisation further? Same architecture, init, tau, l
 data from outputs/hssd_research/dense_feat/train/<scene>/{Observed,FP} shards (corrected FP
 positives + mined negatives, capped per scene). Positive of a query = the FP array named by the
 positive_pairs_v1 schedule (same pose and heading). Selection: the 3 pilot val scenes, full
-protocol (as cycle 6); the 19-scene lite protocol is the judge afterwards (lite_eval.py). CPU.
+protocol (as cycle 6); the 19-scene lite protocol is the judge afterwards (lite_eval.py).
 """
 from __future__ import annotations
 
@@ -84,18 +84,20 @@ def main():
     p.add_argument("--epochs", type=int, default=6); p.add_argument("--batch", type=int, default=32); p.add_argument("--bank", type=int, default=512)
     p.add_argument("--lr", type=float, default=1e-4); p.add_argument("--tau", type=float, default=0.07); p.add_argument("--seed", type=int, default=0)
     p.add_argument("--scenes", nargs="*", default=None); p.add_argument("--tag", default="scaled")
+    p.add_argument("--device", default="cpu")
     p.add_argument("--extra-fp-dir", default=None, help="e.g. dense_feat_full: merge dense p2000000+ bank arrays as extra negatives")
     p.add_argument("--extra-cap", type=int, default=2000)
     p.add_argument("--negatives", type=int, default=None,
                    help="control: per-query random in-scene negatives (e.g. 7 -> 8-way) instead of the shared many-negative bank")
     a = p.parse_args()
+    device = torch.device(a.device)
     torch.manual_seed(a.seed); rng = np.random.default_rng(a.seed)
     global EXTRA_FP, EXTRA_CAP
     if a.extra_fp_dir:
         EXTRA_FP = OUT / a.extra_fp_dir / "train"; EXTRA_CAP = a.extra_cap
     cfg = read(V1 / "config.json"); index = read(V1 / "bank_index.json"); ready = read(V1 / "ready.json")
     st = torch.load(ROOT / cfg["acoustic_checkpoint"], map_location="cpu", weights_only=False)
-    model = AcousticEncoder(**cfg["acoustic_model"]); model.load_state_dict(st["model"])
+    model = AcousticEncoder(**cfg["acoustic_model"]); model.load_state_dict(st["model"]); model.to(device)
     scenes = a.scenes or json.loads((ROOT / "manifests/scene_splits_v1.json").read_text())["train"]
     banks = build(scenes)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=1e-4)
@@ -107,7 +109,9 @@ def main():
         rng.shuffle(steps)
         for s, ids in steps:
             b = banks[s]; qs = [b["queries"][i] for i in ids]
-            oq = model(torch.tensor(np.stack([q["E"] for q in qs])), torch.tensor(np.stack([q["C"] for q in qs])))
+            query_energy = torch.as_tensor(np.stack([q["E"] for q in qs]), device=device)
+            query_coherence = torch.as_tensor(np.stack([q["C"] for q in qs]), device=device)
+            oq = model(query_energy, query_coherence)
             pos = np.array([q["pos"] for q in qs]); pool = np.setdiff1d(np.arange(len(b["E"])), pos)
             if a.negatives is not None:
                 # few-negative control: K random in-scene negatives per query, scored only against its own set
@@ -116,20 +120,22 @@ def main():
                 take = rng.choice(pool, min(a.bank - len(pos), len(pool)), replace=False) if len(pool) else np.array([], int)
             sel = np.concatenate([pos, take]).astype(int)
             # bank features are in the base frame; roll each by the query's roll so positive and query share a frame
-            Eb, Cb = b["E"][sel].float(), b["C"][sel].float()
+            Eb = b["E"][sel].to(device=device, dtype=torch.float32)
+            Cb = b["C"][sel].to(device=device, dtype=torch.float32)
             rolls = np.array([q["roll"] for q in qs])
             logits = []
             for r in np.unique(rolls):
                 ce = model(torch.roll(Eb, int(r), dims=1), torch.roll(Cb, int(r), dims=2))
-                logits.append((r, oq[rolls == r] @ ce.T / a.tau))
-            L = torch.zeros(len(qs), len(sel)); tgt = torch.arange(len(qs))
-            for r, lg in logits:
-                L[torch.tensor(rolls == r)] = lg
+                rows = torch.as_tensor(rolls == r, device=device)
+                logits.append((rows, oq[rows] @ ce.T / a.tau))
+            L = oq.new_zeros((len(qs), len(sel))); tgt = torch.arange(len(qs), device=device)
+            for rows, lg in logits:
+                L[rows] = lg
             dxy = np.linalg.norm(np.stack([q["xyz"] for q in qs])[:, None, [0, 2]] - b["xyz"][sel][None][:, :, [0, 2]], axis=2)
-            ign = torch.tensor(dxy < 0.5); ign[tgt, tgt] = False
+            ign = torch.as_tensor(dxy < 0.5, device=device); ign[tgt, tgt] = False
             if a.negatives is not None:
                 # each query sees only its own positive + its own K negatives (others masked), like the 8-way recipe
-                own = torch.ones(len(qs), len(sel), dtype=torch.bool); own[tgt, tgt] = False
+                own = torch.ones(len(qs), len(sel), dtype=torch.bool, device=device); own[tgt, tgt] = False
                 for i in range(len(qs)):
                     own[i, len(pos) + i * a.negatives: len(pos) + (i + 1) * a.negatives] = False
                 ign = ign | own

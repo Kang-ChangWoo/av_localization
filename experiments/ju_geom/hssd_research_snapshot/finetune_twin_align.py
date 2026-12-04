@@ -47,8 +47,9 @@ def main():
     p.add_argument("--arm", choices=["control", "twin"], required=True); p.add_argument("--seed", type=int, default=0)
     p.add_argument("--epochs", type=int, default=4); p.add_argument("--lr", type=float, default=1e-4); p.add_argument("--tau", type=float, default=0.1)
     p.add_argument("--lam", type=float, default=1.0); p.add_argument("--bs", type=int, default=256); p.add_argument("--device", default="cpu"); p.add_argument("--init", choices=["colleague", "scratch"], default="colleague"); p.add_argument("--towers", choices=["shared", "query_only", "two"], default="shared"); p.add_argument("--shuffle", action="store_true"); p.add_argument("--mask", choices=MASKS, default="none"); p.add_argument("--aug", choices=["none", "delta"], default="none"); p.add_argument("--aug-p", type=float, default=0.5)
+    p.add_argument("--run-suffix", default="", help="Append a suffix to keep a new run separate from earlier checkpoints.")
     a = p.parse_args(); torch.manual_seed(a.seed); rng = np.random.default_rng(a.seed)
-    out = OUT / "colleague_ft" / f"{a.arm}{'_scratch' if a.init == 'scratch' else ''}{'' if a.towers == 'shared' else '_' + a.towers}{'_shuf' if a.shuffle else ''}{'' if a.mask == 'none' else '_' + a.mask}{'' if a.aug == 'none' else '_aug' + a.aug}_s{a.seed}"; out.mkdir(parents=True, exist_ok=True)
+    out = OUT / "colleague_ft" / f"{a.arm}{'_scratch' if a.init == 'scratch' else ''}{'' if a.towers == 'shared' else '_' + a.towers}{'_shuf' if a.shuffle else ''}{'' if a.mask == 'none' else '_' + a.mask}{'' if a.aug == 'none' else '_aug' + a.aug}_s{a.seed}{a.run_suffix}"; out.mkdir(parents=True, exist_ok=True)
     dev = torch.device(a.device); model = load_model()
     if a.init == "scratch":
         for mod in model.modules():

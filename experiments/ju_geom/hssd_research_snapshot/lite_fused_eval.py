@@ -32,9 +32,9 @@ def z(x):
     x = x.reshape(len(x), -1).astype(np.float32); return (x - x.mean(1, keepdims=True)) / (x.std(1, keepdims=True) + 1e-6)
 
 
-def scene_lite(m, s, vision="vgt", mb=None):
+def scene_lite(m, s, vision="vgt", mb=None, vision_dir=LITE):
     mb = mb or m
-    d = np.load(LITE / f"{s}.npz"); n = np.load(LITE / f"{s}_env.npz"); v = np.load(LITE / f"{s}_{vision}.npz")
+    d = np.load(LITE / f"{s}.npz"); n = np.load(LITE / f"{s}_env.npz"); v = np.load(vision_dir / f"{s}_{vision}.npz")
     bv = d["valid"] & n["valid"]; qv = d["q_valid"] & n["q_valid"] & v["valid"]
     E, C, N = d["energy"][bv], d["coherence"][bv], n["envelope"][bv]
     bank = np.stack([enc(mb, *rolled(E, C, N, r)) for r in range(6)], 1)                     # (cells,6,D)
@@ -54,6 +54,7 @@ def ok_grid(A, Vs, xy, qx):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__); p.add_argument("--ckpts", nargs="+", default=["colleague=colleague"]); p.add_argument("--tag", default="")
+    p.add_argument("--vision", choices=("vgt", "vpred"), default="vgt")
     p.add_argument("--check", action="store_true"); a = p.parse_args()
     if a.check:
         m = get_model("colleague")
@@ -69,13 +70,20 @@ def main():
             print(s, f"full36->6bins: acoustic {M_full[:, -1].mean()*100:.1f} vision {M_full[:, 0].mean()*100:.1f} fused(w={W[j]}) {M_full[:, j].mean()*100:.1f} | lite rolls: acoustic {M_lite[:, -1].mean()*100:.1f} vision {M_lite[:, 0].mean()*100:.1f} fused(same w) {M_lite[:, j].mean()*100:.1f}", flush=True)
         return
     res = {}; ref = None; (OUT / "lite_fused_perscene").mkdir(exist_ok=True)
+    vision_dir = LITE / "vision_pred" if a.vision == "vpred" else LITE
+    if a.vision == "vpred":
+        scenes = sorted(json.loads((ROOT / "manifests/scene_splits_v1.json").read_text())["val"])
+        missing = [scene for scene in scenes if not all(path.is_file() for path in (
+            vision_dir / f"{scene}_vpred.npz", LITE / f"{scene}_env.npz", LITE / f"{scene}.npz"
+        ))]
+        if len(scenes) != 19 or missing:
+            p.error(f"Expected all 19 validation scenes for vpred. Missing: {missing}")
+    else:
+        scenes = [f.stem[:-4] for f in sorted(LITE.glob("*_vgt.npz")) if (LITE / f"{f.stem[:-4]}_env.npz").exists()]
     for spec in a.ckpts:
         name, path = spec.split("=", 1); m, mb = get_pair(path); per = {}
-        for f in sorted(LITE.glob("*_vgt.npz")):
-            s = f.stem[:-4]
-            if not (LITE / f"{s}_env.npz").exists():
-                continue
-            per[s] = ok_grid(*scene_lite(m, s, mb=mb))
+        for s in scenes:
+            per[s] = ok_grid(*scene_lite(m, s, vision=a.vision, mb=mb, vision_dir=vision_dir))
         macro = np.mean([v.mean(0) for v in per.values()], 0); j = int(np.argmax(macro))
         r = dict(n_scenes=len(per), acoustic_macro=float(macro[-1]), vision_macro=float(macro[0]), fused_best_w=float(W[j]), fused_macro=float(macro[j]), fused_w015=float(macro[3]),
                  per_scene_fused={s: float(v[:, j].mean()) for s, v in per.items()})

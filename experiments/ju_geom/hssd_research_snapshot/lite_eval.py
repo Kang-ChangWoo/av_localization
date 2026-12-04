@@ -60,9 +60,11 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--encoders", nargs="+", required=True, help="name=path, first one is the reference")
     p.add_argument("--tag", default="")
+    p.add_argument("--parity-baseline", type=float, help="Report the seed spread against a fixed lite macro reference.")
     a = p.parse_args()
     encs = dict(e.split("=", 1) for e in a.encoders)
-    files = sorted((OUT / "lite_val").glob("*.npz"))
+    scenes = json.loads((ROOT / "manifests/scene_splits_v1.json").read_text())["val"]
+    files = [OUT / "lite_val" / f"{scene}.npz" for scene in sorted(scenes)]
     per = {n: {} for n in encs}; errs = {n: {} for n in encs}
     for f in files:
         z = dict(np.load(f, allow_pickle=True)); s = f.stem
@@ -83,6 +85,20 @@ def main():
                                  delta_macro_vs_ref=float(d_scene.mean()), scene_ci=[float(np.quantile(boots, .025)), float(np.quantile(boots, .975))],
                                  scenes_improved=int((d_scene > 0).sum()), scenes=len(scenes))
         print(n, res["summary"][n], flush=True)
+    if a.parity_baseline is not None:
+        values = np.array([row["scene_macro_R1"] for row in res["summary"].values()])
+        if len(values) < 2:
+            p.error("--parity-baseline requires two or more encoders")
+        mean = float(values.mean())
+        if mean >= a.parity_baseline:
+            decision = "Go (mean parity)"
+        elif values.max() >= a.parity_baseline:
+            decision = "Pivot (seed-sensitive)"
+        else:
+            decision = "Stop"
+        res["parity"] = dict(decision=decision, reference=a.parity_baseline, mean=mean,
+                             sample_std=float(values.std(ddof=1)), minimum=float(values.min()), maximum=float(values.max()))
+        print("parity", res["parity"], flush=True)
     (OUT / f"lite_eval{a.tag}.json").write_text(json.dumps(res, indent=2))
 
 

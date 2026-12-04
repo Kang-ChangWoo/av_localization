@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import tempfile
+import zipfile
 
 import numpy as np
 
@@ -17,6 +19,18 @@ ROOT = JU / "workspace" / "hssd_root"
 V1 = ROOT / "ReliabilityFusion" / "pilots" / "v1"
 OUT = JU / "outputs" / "hssd_research"
 SPLITS = json.loads((V1 / "bank_index.json").read_text())["selection"]
+
+
+def save_npz_atomic(path, **arrays):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}.", delete=False) as handle:
+        temporary = Path(handle.name)
+        np.savez(handle, **arrays)
+    with zipfile.ZipFile(temporary) as archive:
+        invalid_entry = archive.testzip()
+        if invalid_entry is not None:
+            raise OSError(f"Invalid array {invalid_entry} in {temporary}")
+    temporary.replace(path)
 
 
 def scene_dirs(split):

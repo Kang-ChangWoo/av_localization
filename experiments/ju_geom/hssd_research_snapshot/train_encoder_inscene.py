@@ -67,10 +67,11 @@ def build_scene_banks(records, lut):
 @torch.no_grad()
 def val_eval(model, index, ready):
     model.eval(); e_all, ok10, ac_ok = [], [], []
+    device = next(model.parameters()).device
     for entry in index["scenes"]:
         if entry["split"] != "val":
             continue
-        s = entry["scene_id"]; cand, obs, queries = pe.embeddings(ROOT, entry, ready, model, dev, 256)
+        s = entry["scene_id"]; cand, obs, queries = pe.embeddings(ROOT, entry, ready, model, device, 256)
         d = load_scene(V1 / "score_cache" / "val" / s); xy = d["xy"]
         for i in range(len(obs)):
             gt = d["truth"][i]; dist = np.linalg.norm(xy - gt[:2], axis=1)
