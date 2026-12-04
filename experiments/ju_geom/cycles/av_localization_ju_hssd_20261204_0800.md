@@ -1,3 +1,4 @@
+WIN: 1 | 동료 encoder twin 오라클: acoustic 51.6→78.6(+27.0 [24.3,29.8]), fused 81.2→90.3 — scene 수가 gap을 못 줄임 | src: av_localization/experiments/ju_geom/results/twin_oracle_colleague.json
 # av_localization_ju / HSSD — 사이클 10: 강한 encoder의 "가구 불일치" 상한 (2026-12-04 08:00 서버 시각, 사전등록)
 
 ## 병목

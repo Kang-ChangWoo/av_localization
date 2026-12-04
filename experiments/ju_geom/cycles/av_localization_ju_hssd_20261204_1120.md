@@ -1,3 +1,4 @@
+WIN: 0 | 가구 민감 입력 제거는 gap을 못 줄이고(23.4→24.5~25.5) 장소 정보만 잃음 → Kill | src: av_localization/experiments/ju_geom/results/eval_colleague_ckpt_cycle16.json
 # av_localization_ju / HSSD — 사이클 16: 가구 민감 입력을 "버리면" gap이 줄고 장소 구별은 남는가 (2026-12-04 11:20 서버 시각, 사전등록)
 
 ## 병목 → 지금까지

@@ -1,3 +1,4 @@
+WIN: 0 | 입력 수준 가구 정합(전역 이동·L1 사상·임베딩 사상) ≤ +2.0, 바 미달 → Kill | src: av_localization/experiments/ju_geom/results/input_align_all116.json
 # av_localization_ju / HSSD — 사이클 12: 입력 수준 가구 정합 (에너지 + 엔벨로프) (2026-12-04 09:00 서버 시각, 사전등록)
 
 ## 병목 → 오라클 (사이클 10·11에서 확정)

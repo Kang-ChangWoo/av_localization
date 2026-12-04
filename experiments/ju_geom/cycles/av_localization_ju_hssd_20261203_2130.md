@@ -1,3 +1,4 @@
+WIN: 0 | 양방향 조건부 임베딩·가시영역 RIR 조건 모두 0±1(null; zero-init 버그 수정 후 재확인) | src: av_localization/experiments/ju_geom/results/ABLATION_TABLE.json
 # av_localization_ju / HSSD — 연구 사이클 3·4 (2026-12-03 19:10 ~ 21:30 KST, 자율 모드, CPU만)
 
 ## 사이클 3: H3 "보이는 geometry를 조건으로 한 adapter가 가구 쿼리 embedding을 proxy 쌍둥이로 되돌린다"

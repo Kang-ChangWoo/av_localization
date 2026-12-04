@@ -1,3 +1,4 @@
+WIN: 1 | twin 정합 항: 3 seed 모두 대조군 대비 acoustic +0.8~1.0(scene CI 0 배제)이나 사전등록 바(+4.5) 미달 | src: av_localization/experiments/ju_geom/results/lite_fused_eval_cycle13.json
 # av_localization_ju / HSSD — 사이클 13: twin 정합 손실로 encoder 미세조정 (2026-12-04 08:45 서버 시각, 사전등록)
 
 ## 병목 → 오라클 → 지금까지

@@ -46,9 +46,9 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--arm", choices=["control", "twin"], required=True); p.add_argument("--seed", type=int, default=0)
     p.add_argument("--epochs", type=int, default=4); p.add_argument("--lr", type=float, default=1e-4); p.add_argument("--tau", type=float, default=0.1)
-    p.add_argument("--lam", type=float, default=1.0); p.add_argument("--bs", type=int, default=256); p.add_argument("--device", default="cpu"); p.add_argument("--init", choices=["colleague", "scratch"], default="colleague"); p.add_argument("--towers", choices=["shared", "query_only", "two"], default="shared"); p.add_argument("--shuffle", action="store_true"); p.add_argument("--mask", choices=MASKS, default="none")
+    p.add_argument("--lam", type=float, default=1.0); p.add_argument("--bs", type=int, default=256); p.add_argument("--device", default="cpu"); p.add_argument("--init", choices=["colleague", "scratch"], default="colleague"); p.add_argument("--towers", choices=["shared", "query_only", "two"], default="shared"); p.add_argument("--shuffle", action="store_true"); p.add_argument("--mask", choices=MASKS, default="none"); p.add_argument("--aug", choices=["none", "delta"], default="none"); p.add_argument("--aug-p", type=float, default=0.5)
     a = p.parse_args(); torch.manual_seed(a.seed); rng = np.random.default_rng(a.seed)
-    out = OUT / "colleague_ft" / f"{a.arm}{'_scratch' if a.init == 'scratch' else ''}{'' if a.towers == 'shared' else '_' + a.towers}{'_shuf' if a.shuffle else ''}{'' if a.mask == 'none' else '_' + a.mask}_s{a.seed}"; out.mkdir(parents=True, exist_ok=True)
+    out = OUT / "colleague_ft" / f"{a.arm}{'_scratch' if a.init == 'scratch' else ''}{'' if a.towers == 'shared' else '_' + a.towers}{'_shuf' if a.shuffle else ''}{'' if a.mask == 'none' else '_' + a.mask}{'' if a.aug == 'none' else '_aug' + a.aug}_s{a.seed}"; out.mkdir(parents=True, exist_ok=True)
     dev = torch.device(a.device); model = load_model()
     if a.init == "scratch":
         for mod in model.modules():
@@ -71,7 +71,13 @@ def main():
                 b = torch.tensor(perm[k:k + a.bs])
                 if len(b) < 16:
                     continue
-                q = model(*mask_t(v["E_o"][b].float().to(dev), v["C_o"][b].float().to(dev), v["N_o"][b].float().to(dev), a.mask)); tb = torch.tensor(tperm[k:k + a.bs]) if a.shuffle else b; t = bank(*mask_t(v["E_t"][tb].float().to(dev), v["C_t"][tb].float().to(dev), v["N_t"][tb].float().to(dev), a.mask))
+                q = model(*mask_t(v["E_o"][b].float().to(dev), v["C_o"][b].float().to(dev), v["N_o"][b].float().to(dev), a.mask)); tb = torch.tensor(tperm[k:k + a.bs]) if a.shuffle else b
+                Et, Ct, Nt = v["E_t"][tb].float().to(dev), v["C_t"][tb].float().to(dev), v["N_t"][tb].float().to(dev)
+                if a.aug == "delta":        # furniture-delta transfer: add another in-scene pair's (observed - twin) perturbation to the twin (bank-domain) features
+                    j = torch.randperm(len(tb)); sel = (torch.rand(len(tb), device=dev) < a.aug_p).float()
+                    dE = v["E_o"][tb][j].float().to(dev) - v["E_t"][tb][j].float().to(dev); dC = v["C_o"][tb][j].float().to(dev) - v["C_t"][tb][j].float().to(dev); dN = v["N_o"][tb][j].float().to(dev) - v["N_t"][tb][j].float().to(dev)
+                    Et = Et + sel.view(-1, 1, 1, 1) * dE; Ct = Ct + sel.view(-1, 1, 1, 1, 1) * dC; Nt = Nt + sel.view(-1, 1, 1) * dN
+                t = bank(*mask_t(Et, Ct, Nt, a.mask))
                 xyz = v["xyz"][b][:, [0, 2]].float().to(dev); yaw = v["yaw"][b].float().to(dev)
                 con = posset_loss(q, t, xyz, yaw, a.tau); align = (1 - F.cosine_similarity(q, t)).mean()
                 loss = con + (a.lam * align if a.arm == "twin" else 0.0)

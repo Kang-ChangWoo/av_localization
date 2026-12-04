@@ -1,3 +1,4 @@
+WIN: 1 | 하루 종합: 융합 규칙 Kill, 병목=가구 불일치 23~27 pt(오라클), 19 scene fused 판정기 구축; 등급 2 이상 성과 없음 | src: av_localization/experiments/ju_geom/results/twin_oracle_colleague.json
 # HSSD 오디오-비전 융합 자율 연구: 2026-12-04 저녁 종합 보고 (창우님께)
 
 작성: Claude(av_localization_ju 세션). 기준 코드: `/root/storage/implementation/shared_audio/av_localization_ju`, 보고서: `/root/research_guide/cycles/av_localization_ju_hssd_*.md`, 저장소: `av_localization/experiments/ju_geom` (브랜치 `ju/geom-acoustic`).

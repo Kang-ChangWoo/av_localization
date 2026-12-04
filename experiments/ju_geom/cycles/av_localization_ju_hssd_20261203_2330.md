@@ -1,3 +1,4 @@
+WIN: 0 | 융합·어댑터 계열 추가 변형 null; 병목을 acoustic 장소 유일성으로 재지정 | src: av_localization/experiments/ju_geom/results/ABLATION_TABLE.json
 # av_localization_ju / HSSD — 연구 사이클 6 (2026-12-03 22:30 ~ 23:30 KST, 자율 모드, CPU만)
 
 ## H4: "scene 내 다수 negative로 acoustic encoder를 fine-tune하면 원거리 혼동이 줄고 acoustic 단독 localization이 오른다"

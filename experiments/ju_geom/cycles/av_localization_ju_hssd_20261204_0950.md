@@ -1,3 +1,4 @@
+WIN: 1 | 19 val scene fused 판정기(GT-depth vision proxy, 6 heading) 구축·검증(pilot 3 scene과 소수점까지 일치) | src: av_localization/experiments/ju_geom/results/lite_fused_eval_cycle13.json
 # av_localization_ju / HSSD — 사이클 14(인프라): 19 val scene에서 **fused**를 판정할 수 있게 만들기 (2026-12-04 09:50 서버 시각, 사전등록)
 
 ## 병목

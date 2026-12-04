@@ -1,3 +1,4 @@
+WIN: 0 | 비대칭 두 타워는 공유 타워보다 유의하게 나쁨(−2.1/−2.7) → Kill | src: av_localization/experiments/ju_geom/results/lite_fused_eval_cycle15.json
 # av_localization_ju / HSSD — 사이클 15: 비대칭 두 타워(가구 질의 encoder ≠ 평면도 bank encoder) (2026-12-04 10:30 서버 시각, 사전등록)
 
 ## 병목 → 지금까지

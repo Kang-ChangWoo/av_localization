@@ -1,3 +1,4 @@
+WIN: 1 | 116 scene fine-tune test fused 63.1→69.4(+6.2)이나 동료 기존 encoder(70.4)와 동등 — 진짜 기준선 발견; H6~H9 null | src: av_localization/experiments/ju_geom/results/test_eval_from_emb_three_encoders.json
 # av_localization_ju / HSSD — 연구 사이클 7 (2026-12-04 00:10 ~ 01:30 KST, 자율 모드, CPU만)
 
 ## H5: "scene 내 negative fine-tune의 train scene을 12 → 116으로 늘리면 acoustic localization이 더 오른다"

@@ -1,3 +1,4 @@
+WIN: 1 | 가구 불일치는 초기 에너지(51%)+엔벨로프(37%)에 국소화, 코히어런스 불변(7%) — 오라클 분해 | src: av_localization/experiments/ju_geom/results/twin_feature_hybrid.json
 # av_localization_ju / HSSD — 사이클 11: 가구 불일치는 어느 입력 특징에 있나 (2026-12-04 08:30 서버 시각, 사전등록)
 
 ## 병목

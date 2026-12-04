@@ -1,3 +1,4 @@
+WIN: 1 | twin(평면도 렌더) 오라클로 acoustic 상한 측정(28.9→57.9, fused 81.2) — 가구 불일치가 상한의 대부분 | src: av_localization/experiments/ju_geom/results/oracle_twin*.json
 # av_localization_ju / HSSD — 연구 사이클 1 (2026-12-03 17:45 KST 시작, 자율 모드)
 
 ## 가설

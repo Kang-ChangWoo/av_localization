@@ -1,3 +1,4 @@
+WIN: 0 | 적응형 융합 gate·어댑터 변형 모두 고정 w와 동등(null) | src: av_localization/experiments/ju_geom/results/ABLATION_TABLE.json
 # av_localization_ju / HSSD — 연구 사이클 2 (2026-12-03 18:10 ~ 19:00 KST, 자율 모드, CPU만 사용)
 
 ## 질문
