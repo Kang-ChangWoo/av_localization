@@ -1,11 +1,12 @@
-"""Targeted tests for the new geometric pieces. Run: python -m pytest hssd_research/tests -q"""
+"""CPU geometry checks runnable with shared_audio Python and -B."""
 import sys
 from pathlib import Path
 
 import numpy as np
 import torch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+project = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(project / "src"), str(project / "archive/hssd")]
 from recover_rays import fit_query                     # noqa: E402
 from stage2_features import build_query, wrap_bins     # noqa: E402
 
@@ -71,3 +72,12 @@ def test_reflection_timing_and_visible_suppression():
     F = reflection_features(env / env.max(), rel, rays)
     # the complementary envelope keeps the 3 m (out-of-view) arrival and drops the visible 2 m one
     assert F[0, 3] > F[0, 2]
+
+
+if __name__ == "__main__":
+    for test in (test_ray_recovery_is_exact_on_noise_free_scores,
+                 test_first_candidate_is_fixed_fusion_argmax,
+                 test_heading_relative_ranges_and_yaw_wrap,
+                 test_reflection_timing_and_visible_suppression):
+        test()
+        print(test.__name__, "passed")

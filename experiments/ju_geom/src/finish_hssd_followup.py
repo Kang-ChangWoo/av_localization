@@ -22,6 +22,7 @@ MIRROR = REPO / "experiments/ju_geom"
 BOARD = Path("/root/lab-gpu-board")
 KST = timezone(timedelta(hours=9))
 MARK = "## 관측 결과"
+RESULT_SIZE_LIMIT = 5_000_000
 GPU_JOBS = {"q2": "02_cycle13_seeds34", "q3": "03_scaled116_seeds23", "q4": "04_scratch40"}
 CYCLE_IDS = {"q2": "1343", "q3": "1344", "q4": "1345", "cycle18": "1500", "cycle19": "1700"}
 TRAILER = "Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
@@ -46,6 +47,9 @@ def close_report(cycle, grade, headline, body, sources):
     report = CYCLES / name
     mirror = MIRROR / "cycles" / name
     archived = [(path, MIRROR / "results" / filename) for path, filename in sources]
+    for path, _ in archived:
+        if path.stat().st_size > RESULT_SIZE_LIMIT:
+            raise ValueError(f"Result exceeds 5 MB and must be indexed on storage: {path}")
     logs = {"cycle18": OUT / "logs/render_furnished_bank.log",
             "cycle19": OUT / "logs/furnished_bank_cycle19_waiter.log"}
     log = logs[cycle] if cycle in logs else JU / "queue/logs" / f"{GPU_JOBS[cycle]}.log"

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd -- "$(dirname -- "$0")/.."
+script_dir=$(cd -- "$(dirname -- "$0")" && pwd)
 export PYTHONDONTWRITEBYTECODE=1 CUDA_VISIBLE_DEVICES=''
 
 py=/opt/conda/envs/shared_audio/bin/python
+cd -- "$(PYTHONPATH="$script_dir" "$py" -B -c 'from hssd_paths import JU; print(JU)')"
 out=outputs/hssd_research
 bank="$out/furnished_bank"
 first=102344457
@@ -21,7 +22,7 @@ run_scene() {
         until [[ -s "$bank/$dependency/render.exit" ]]; do sleep 5; done
     fi
     date -u +%FT%TZ > "$bank/$scene/render.started"
-    exec nice -n 10 "$py" -u hssd_research/render_furnished_bank.py --execute --workers 8 --scene "$scene"
+    exec nice -n 10 "$py" -u "$script_dir"/render_furnished_bank.py --execute --workers 8 --scene "$scene"
 }
 
 receipt() {
@@ -46,5 +47,5 @@ wait "$second_pid" || second_rc=$?
 receipt "$second" "$second_rc"
 printf 'Cycle 19 render status %s=%s and %s=%s\n' "$first" "$first_rc" "$second" "$second_rc"
 
-nice -n 10 "$py" -u hssd_research/furnished_bank_cycle19.py --finalize \
+nice -n 10 "$py" -u "$script_dir"/furnished_bank_cycle19.py --finalize \
     > "$out/logs/eval_furnished_bank_cycle19.log" 2>&1
