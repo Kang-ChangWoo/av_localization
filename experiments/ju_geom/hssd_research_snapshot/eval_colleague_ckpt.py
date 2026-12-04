@@ -21,15 +21,19 @@ from acoustic_branch.features import roll_features
 from acoustic_branch.evaluation import standardized
 from common import OUT, V1, load_scene, paired_ci
 from colleague_encoder_eval import load_model, assemble
+from featmask import mask_np
+MASK = {"v": "none"}
 
-W = np.round(np.arange(0, 1.0001, 0.05), 2)
+W = np.round(np.arange(0, 1.0001, 0.05), 2); TWIN = []
 
 
 def get_model(path, key="model"):
     m = load_model()
     if path != "colleague":
         st = torch.load(path, map_location="cpu", weights_only=False)
-        m.load_state_dict(st[key] if st.get(key) is not None else st["model"])
+        m.load_state_dict(st[key] if st.get(key) is not None else st["model"]); MASK["v"] = st.get("mask", "none")
+    else:
+        MASK["v"] = "none"
     return m.eval()
 
 
@@ -43,6 +47,7 @@ def get_pair(spec):
 
 @torch.no_grad()
 def enc(m, E, C, N, bs=1024):
+    E, C, N = mask_np(E, C, N, MASK["v"])
     return np.concatenate([m(torch.tensor(E[k:k + bs]).float(), torch.tensor(C[k:k + bs]).float(), torch.tensor(N[k:k + bs]).float()).numpy() for k in range(0, len(E), bs)])
 
 
@@ -61,10 +66,11 @@ def val3(m):
         s = e["scene_id"]; d = load_scene(V1 / "score_cache" / "val" / s); f = np.load(OUT / "emb_colleague_feats" / "val" / f"{s}.npz")
         E, C, N = f["E"], f["C"], f["N"]; n_cells = int(f["n_cells"])
         R = [enc(m, *rolled(E, C, N, r)) for r in range(6)]; cand = assemble([(0, np.stack(R, 1))], n_cells)
-        q = np.load(OUT / "twin_pairs_feat" / "val" / f"{s}.npz"); obs = enc(m, q["E_o"], q["C_o"], q["N_o"]); assert len(obs) == len(d["truth"])
+        q = np.load(OUT / "twin_pairs_feat" / "val" / f"{s}.npz"); obs = enc(m, q["E_o"], q["C_o"], q["N_o"]); twin = enc(m, q["E_t"], q["C_t"], q["N_t"]); assert len(obs) == len(d["truth"])
         for i in range(len(obs)):
             dist = np.linalg.norm(d["xy"] - d["truth"][i][:2], axis=1); za = standardized(np.einsum("cyd,d->cy", cand, obs[i])); zv = np.asarray(d["scores"][i, 0])
             ok_w.append([dist[int(((1 - w) * zv + w * za).argmax()) // 36] <= 1 for w in W]); err.append(dist[int(za.argmax()) // 36]); scn.append(s)
+            TWIN.append(dist[int(standardized(np.einsum("cyd,d->cy", cand, twin[i])).argmax()) // 36])
     return np.array(ok_w), np.array(err), np.array(scn)
 
 
@@ -87,8 +93,8 @@ def main():
     a = p.parse_args(); res = {}; ref = None
     for spec in a.ckpts:
         name, path = spec.split("=", 1); m = get_model(path)
-        Mv, Ev, scn = val3(m); j = int(np.argmax(Mv.mean(0))); ac = Ev <= 1
-        r = dict(val3_acoustic=float(ac.mean()), val3_far5=float((Ev > 5).mean()), val3_fused_best_w=float(W[j]), val3_fused=float(Mv[:, j].mean()), val3_fused_w015=float(Mv[:, 3].mean()),
+        TWIN.clear(); Mv, Ev, scn = val3(m); j = int(np.argmax(Mv.mean(0))); ac = Ev <= 1; tw = np.array(TWIN) <= 1
+        r = dict(mask=MASK["v"], val3_twin_acoustic=float(tw.mean()), val3_twin_gap=float(tw.mean() - ac.mean()), val3_acoustic=float(ac.mean()), val3_far5=float((Ev > 5).mean()), val3_fused_best_w=float(W[j]), val3_fused=float(Mv[:, j].mean()), val3_fused_w015=float(Mv[:, 3].mean()),
                  val3_per_scene_acoustic={s: float(ac[scn == s].mean()) for s in np.unique(scn)})
         lite = None if a.no_lite else lite19(m)
         if lite is not None:

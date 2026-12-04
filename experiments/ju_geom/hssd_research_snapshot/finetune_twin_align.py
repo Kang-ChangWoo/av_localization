@@ -23,6 +23,7 @@ SNAP = ROOT / "AcousticContrastive/tools/full_dense_val/ccc4a5b23d16a997"
 sys.path.insert(0, str(SNAP)); sys.path.insert(1, str(JU / "hssd_research"))
 from common import OUT
 from colleague_encoder_eval import load_model
+from featmask import mask_t, MASKS
 
 FEAT = OUT / "twin_pairs_feat" / "train_all"
 
@@ -45,9 +46,9 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--arm", choices=["control", "twin"], required=True); p.add_argument("--seed", type=int, default=0)
     p.add_argument("--epochs", type=int, default=4); p.add_argument("--lr", type=float, default=1e-4); p.add_argument("--tau", type=float, default=0.1)
-    p.add_argument("--lam", type=float, default=1.0); p.add_argument("--bs", type=int, default=256); p.add_argument("--device", default="cpu"); p.add_argument("--init", choices=["colleague", "scratch"], default="colleague"); p.add_argument("--towers", choices=["shared", "query_only", "two"], default="shared"); p.add_argument("--shuffle", action="store_true")
+    p.add_argument("--lam", type=float, default=1.0); p.add_argument("--bs", type=int, default=256); p.add_argument("--device", default="cpu"); p.add_argument("--init", choices=["colleague", "scratch"], default="colleague"); p.add_argument("--towers", choices=["shared", "query_only", "two"], default="shared"); p.add_argument("--shuffle", action="store_true"); p.add_argument("--mask", choices=MASKS, default="none")
     a = p.parse_args(); torch.manual_seed(a.seed); rng = np.random.default_rng(a.seed)
-    out = OUT / "colleague_ft" / f"{a.arm}{'_scratch' if a.init == 'scratch' else ''}{'' if a.towers == 'shared' else '_' + a.towers}{'_shuf' if a.shuffle else ''}_s{a.seed}"; out.mkdir(parents=True, exist_ok=True)
+    out = OUT / "colleague_ft" / f"{a.arm}{'_scratch' if a.init == 'scratch' else ''}{'' if a.towers == 'shared' else '_' + a.towers}{'_shuf' if a.shuffle else ''}{'' if a.mask == 'none' else '_' + a.mask}_s{a.seed}"; out.mkdir(parents=True, exist_ok=True)
     dev = torch.device(a.device); model = load_model()
     if a.init == "scratch":
         for mod in model.modules():
@@ -70,7 +71,7 @@ def main():
                 b = torch.tensor(perm[k:k + a.bs])
                 if len(b) < 16:
                     continue
-                q = model(v["E_o"][b].float().to(dev), v["C_o"][b].float().to(dev), v["N_o"][b].float().to(dev)); tb = torch.tensor(tperm[k:k + a.bs]) if a.shuffle else b; t = bank(v["E_t"][tb].float().to(dev), v["C_t"][tb].float().to(dev), v["N_t"][tb].float().to(dev))
+                q = model(*mask_t(v["E_o"][b].float().to(dev), v["C_o"][b].float().to(dev), v["N_o"][b].float().to(dev), a.mask)); tb = torch.tensor(tperm[k:k + a.bs]) if a.shuffle else b; t = bank(*mask_t(v["E_t"][tb].float().to(dev), v["C_t"][tb].float().to(dev), v["N_t"][tb].float().to(dev), a.mask))
                 xyz = v["xyz"][b][:, [0, 2]].float().to(dev); yaw = v["yaw"][b].float().to(dev)
                 con = posset_loss(q, t, xyz, yaw, a.tau); align = (1 - F.cosine_similarity(q, t)).mean()
                 loss = con + (a.lam * align if a.arm == "twin" else 0.0)
@@ -78,7 +79,7 @@ def main():
                 tot["con"] += float(con) * len(b); tot["align"] += float(align) * len(b); tot["n"] += len(b)
         drift = float((torch.cat([q.detach().flatten() for q in model.parameters()]) - p0).norm())
         rec = dict(epoch=ep, con=tot["con"] / tot["n"], align_cos_gap=tot["align"] / tot["n"], param_drift=drift, seconds=time.time() - t0); hist.append(rec)
-        torch.save({"model": {k: v.cpu() for k, v in model.state_dict().items()}, "bank": None if a.towers == "shared" else {k: v.cpu() for k, v in bank.state_dict().items()}, "epoch": ep, "arm": a.arm, "args": vars(a)}, out / f"ep{ep}.pt")
+        torch.save({"mask": a.mask, "model": {k: v.cpu() for k, v in model.state_dict().items()}, "bank": None if a.towers == "shared" else {k: v.cpu() for k, v in bank.state_dict().items()}, "epoch": ep, "arm": a.arm, "args": vars(a)}, out / f"ep{ep}.pt")
         (out / "history.json").write_text(json.dumps(hist, indent=1)); print(a.arm, json.dumps(rec), flush=True)
     print("DONE", flush=True)
 
