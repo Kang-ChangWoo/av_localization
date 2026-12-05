@@ -205,7 +205,7 @@ def update(cycle):
     print(title.strip(), flush=True)
     if ready:
         from gpu_campaign_publish import publish
-        publish()
+        publish(cycle)
 
 
 def main():

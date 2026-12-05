@@ -3,6 +3,7 @@
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -24,8 +25,17 @@ RESULTS = ("furnished_encoder_cycle26.json", "furnished_encoder_cycle26b.json",
            "furniture_descriptor_cycle28.json", "MANIFEST_hssd_gpu_campaign_20261205.md")
 
 
-def publish():
-    files = [MIRROR / kind / name for kind, names in (("src", SOURCE), ("cycles", CYCLES), ("results", RESULTS)) for name in names]
+def publish(cycle=None):
+    # Support evaluators started before per-cycle publication was introduced.
+    if cycle is None and Path(sys.argv[0]).name == "gpu_campaign_results.py":
+        cycle = sys.argv[2]
+    if cycle is None:
+        requested = (("src", SOURCE), ("cycles", CYCLES), ("results", RESULTS))
+    else:
+        index = ("26", "26b", "28").index(cycle)
+        requested = (("cycles", (CYCLES[index],)), ("results", (RESULTS[index],)),
+                     ("src", ("gpu_campaign_publish.py", "gpu_campaign_results.py")))
+    files = [MIRROR / kind / name for kind, names in requested for name in names]
     files = [file for file in files if file.exists()]
     relative = [file.relative_to(REPO) for file in files]
     if any(file.stat().st_size > 5_000_000 for file in files):
