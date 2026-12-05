@@ -1,4 +1,4 @@
-WIN: 0 | Cycle 26 Pending (1/3 seed 평가) | src: outputs/hssd_research/furnished_encoder_cycle26.json
+WIN: 0 | Cycle 26 Kill (3/3 seed 평가) | src: outputs/hssd_research/furnished_encoder_cycle26.json
 Encoder 쪽 수정은 재현 가능한 이득이 약 +1 pt 이하였다 (`results/cycle13_seeds34_pairs.json`).
 Furnished bank는 acoustic +19 pt lite / +26.9 pt full, predicted-vision fused +8.7 pt를 회복했지만 test-time 가구 형상이 필요하다 (`results/furnished_bank_cycle18.json`, `results/furnished_bank_full_cycle20.json`).
 거친 주석은 약 30%, footprint box는 8%를 회복했고 큰 배치 오차에서 이득이 줄었다 (`outputs/hssd_research/{placement_replication_cycle24,box_bank_cycle21b,fidelity_ladder_cycle22}.json`).
@@ -23,5 +23,7 @@ GPU는 n1의 30분 연속 idle 증거가 있는 한 카드에서만 사용한다
 | Seed | Lite furnished % | Lite floorplan pilot % | Full floorplan % | Full furnished % | Full furnished fused w=.15 % |
 |---|---:|---:|---:|---:|---:|
 | 0 | 71.91 | 47.94 | 57.94 | 84.26 | 96.03 |
+| 1 | 68.24 | 46.62 | 56.62 | 80.59 | 95.00 |
+| 2 | 72.06 | 45.29 | 54.12 | 83.68 | 95.15 |
 
-사전등록 판정에 필요한 평가가 아직 남아 있다.
+판정은 **Kill / WIN 0**이다. furnished 단독 학습의 관측 이득과 floorplan 손실을 최초 등록 기준으로 판정했다. Furnished 평가는 한 val 장면의 oracle bank에 한정된다.

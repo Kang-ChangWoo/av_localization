@@ -85,8 +85,176 @@
       },
       "furnished_schedule_sha256": "9d3de34921216c4aeb14130e054cdc783d8e2700da2b37061a76a60909943781",
       "vision_checkpoint_sha256": "b9626c0f8b5411f365d6151e7a760b8e79fffe5e6ee2abced6caaa7705a1c36f"
+    },
+    {
+      "seed": 1,
+      "checkpoint_sha256": "0cca8b160162482aa47ca0b9ba8f4874f4ffb10e4889a449bef058ecb6ea9a8f",
+      "control": {
+        "checkpoint": "outputs/hssd_research/colleague_ft/control_s1/ep6.pt",
+        "checkpoint_sha256": "8e53d9fcacbbb4c1a6575f63e72c1c449ba0d085f7575759fae8f394e8c8d4ca",
+        "training_arm": "control",
+        "training_seed": 1
+      },
+      "training_seconds_in_epochs": 46.7729606628418,
+      "metrics": {
+        "lite_fp_acoustic": {
+          "r1": 0.4661764705882353,
+          "delta_vs_colleague": -0.1,
+          "paired_query_ci95_vs_colleague": [
+            -0.1411764705882353,
+            -0.058823529411764705
+          ],
+          "cycle13_control_r1": 0.5647058823529412,
+          "delta_vs_cycle13_control": -0.09852941176470587
+        },
+        "lite_furnished_acoustic": {
+          "r1": 0.6823529411764706,
+          "delta_vs_colleague": -0.07352941176470588,
+          "paired_query_ci95_vs_colleague": [
+            -0.10882352941176471,
+            -0.03823529411764706
+          ],
+          "cycle13_control_r1": 0.7544117647058823,
+          "delta_vs_cycle13_control": -0.07205882352941173
+        },
+        "full_fp_acoustic": {
+          "r1": 0.5661764705882353,
+          "delta_vs_colleague": -0.057352941176470586,
+          "paired_query_ci95_vs_colleague": [
+            -0.10147058823529412,
+            -0.014705882352941176
+          ],
+          "cycle13_control_r1": 0.663235294117647,
+          "delta_vs_cycle13_control": -0.09705882352941175
+        },
+        "full_furnished_acoustic": {
+          "r1": 0.8058823529411765,
+          "delta_vs_colleague": -0.08676470588235294,
+          "paired_query_ci95_vs_colleague": [
+            -0.1161764705882353,
+            -0.057352941176470586
+          ],
+          "cycle13_control_r1": 0.8897058823529411,
+          "delta_vs_cycle13_control": -0.08382352941176463
+        },
+        "full_fp_fused_w015": {
+          "r1": 0.8764705882352941,
+          "delta_vs_colleague": 0.0,
+          "paired_query_ci95_vs_colleague": [
+            -0.023529411764705882,
+            0.023529411764705882
+          ],
+          "cycle13_control_r1": 0.888235294117647,
+          "delta_vs_cycle13_control": -0.0117647058823529
+        },
+        "full_furnished_fused_w015": {
+          "r1": 0.95,
+          "delta_vs_colleague": -0.013235294117647059,
+          "paired_query_ci95_vs_colleague": [
+            -0.027941176470588237,
+            0.0014705882352941176
+          ],
+          "cycle13_control_r1": 0.9691176470588235,
+          "delta_vs_cycle13_control": -0.019117647058823573
+        }
+      },
+      "queries": 680,
+      "reference_colleague": {
+        "lite_fp_acoustic": 0.5661764705882353,
+        "lite_furnished_acoustic": 0.7558823529411764,
+        "full_fp_acoustic": 0.6235294117647059,
+        "full_furnished_acoustic": 0.8926470588235295,
+        "full_fp_fused_w015": 0.8764705882352941,
+        "full_furnished_fused_w015": 0.9632352941176471
+      },
+      "furnished_schedule_sha256": "9d3de34921216c4aeb14130e054cdc783d8e2700da2b37061a76a60909943781",
+      "vision_checkpoint_sha256": "b9626c0f8b5411f365d6151e7a760b8e79fffe5e6ee2abced6caaa7705a1c36f"
+    },
+    {
+      "seed": 2,
+      "checkpoint_sha256": "835cd1784d8464d0ddbcd0ad5da7ed99251240befb8ba758cb6f182bdea9ff27",
+      "control": {
+        "checkpoint": "outputs/hssd_research/colleague_ft/control_s2/ep6.pt",
+        "checkpoint_sha256": "810da6e42cc0801ab7f98939f88fbe6ee03c6cfcd4fcd3ce217e52fa53672854",
+        "training_arm": "control",
+        "training_seed": 2
+      },
+      "training_seconds_in_epochs": 49.402989625930786,
+      "metrics": {
+        "lite_fp_acoustic": {
+          "r1": 0.45294117647058824,
+          "delta_vs_colleague": -0.11323529411764706,
+          "paired_query_ci95_vs_colleague": [
+            -0.15441176470588236,
+            -0.07205882352941176
+          ],
+          "cycle13_control_r1": 0.5794117647058824,
+          "delta_vs_cycle13_control": -0.12647058823529417
+        },
+        "lite_furnished_acoustic": {
+          "r1": 0.7205882352941176,
+          "delta_vs_colleague": -0.03529411764705882,
+          "paired_query_ci95_vs_colleague": [
+            -0.07058823529411765,
+            0.0
+          ],
+          "cycle13_control_r1": 0.7485294117647059,
+          "delta_vs_cycle13_control": -0.027941176470588247
+        },
+        "full_fp_acoustic": {
+          "r1": 0.5411764705882353,
+          "delta_vs_colleague": -0.08235294117647059,
+          "paired_query_ci95_vs_colleague": [
+            -0.12352941176470589,
+            -0.041176470588235294
+          ],
+          "cycle13_control_r1": 0.6647058823529411,
+          "delta_vs_cycle13_control": -0.12352941176470589
+        },
+        "full_furnished_acoustic": {
+          "r1": 0.836764705882353,
+          "delta_vs_colleague": -0.05588235294117647,
+          "paired_query_ci95_vs_colleague": [
+            -0.08529411764705883,
+            -0.026470588235294117
+          ],
+          "cycle13_control_r1": 0.8852941176470588,
+          "delta_vs_cycle13_control": -0.04852941176470582
+        },
+        "full_fp_fused_w015": {
+          "r1": 0.8558823529411764,
+          "delta_vs_colleague": -0.020588235294117647,
+          "paired_query_ci95_vs_colleague": [
+            -0.045588235294117645,
+            0.004411764705882353
+          ],
+          "cycle13_control_r1": 0.8779411764705882,
+          "delta_vs_cycle13_control": -0.022058823529411797
+        },
+        "full_furnished_fused_w015": {
+          "r1": 0.9514705882352941,
+          "delta_vs_colleague": -0.011764705882352941,
+          "paired_query_ci95_vs_colleague": [
+            -0.027941176470588237,
+            0.0029411764705882353
+          ],
+          "cycle13_control_r1": 0.9632352941176471,
+          "delta_vs_cycle13_control": -0.01176470588235301
+        }
+      },
+      "queries": 680,
+      "reference_colleague": {
+        "lite_fp_acoustic": 0.5661764705882353,
+        "lite_furnished_acoustic": 0.7558823529411764,
+        "full_fp_acoustic": 0.6235294117647059,
+        "full_furnished_acoustic": 0.8926470588235295,
+        "full_fp_fused_w015": 0.8764705882352941,
+        "full_furnished_fused_w015": 0.9632352941176471
+      },
+      "furnished_schedule_sha256": "9d3de34921216c4aeb14130e054cdc783d8e2700da2b37061a76a60909943781",
+      "vision_checkpoint_sha256": "b9626c0f8b5411f365d6151e7a760b8e79fffe5e6ee2abced6caaa7705a1c36f"
     }
   ],
-  "decision": "Pending",
+  "decision": "Kill",
   "win_grade": 0
 }
