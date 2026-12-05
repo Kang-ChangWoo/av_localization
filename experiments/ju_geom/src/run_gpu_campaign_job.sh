@@ -15,6 +15,17 @@ logs=outputs/hssd_research/logs
 py=/opt/conda/envs/shared_audio/bin/python
 export PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=4
 if [[ ${3:-} == execute ]]; then
+    lease="$logs/gpu$gpu.lease.end"
+    if [[ -f "$lease" ]]; then
+        remaining=$(( $(cat "$lease") - $(date +%s) - 15 ))
+        if (( remaining <= 0 )); then
+            echo "GPU$gpu board reservation expires before this job can start."
+            exit 75
+        fi
+        if (( remaining < budget )); then
+            budget=$remaining
+        fi
+    fi
     exec 9>"/tmp/av_localization_ju-n1-k-gpu${gpu}.lock"
     flock -n 9
     IFS=, read -r uuid memory util < <(nvidia-smi -i "$gpu" --query-gpu=uuid,memory.used,utilization.gpu --format=csv,noheader,nounits)

@@ -14,6 +14,10 @@ REMOTE_REF = f"refs/heads/{BRANCH}"
 SOURCE = (
     "finetune_twin_align.py", "furniture_descriptor_cycle28.py", "gpu_campaign_results.py",
     "gpu_campaign_publish.py", "run_gpu_campaign_job.sh", "run_gpu_campaign_queue.sh",
+    "furnished_encoder_cycle26.py", "oracle_descriptor_cycle27.py", "box_bank_cycle21b.py",
+    "build_box_scene.py", "build_fidelity_ladder.py", "render_box_bank.py", "furnished_bank_cycle20.py",
+    "furnished_bank_cycle19.py", "furnished_bank_eval.py", "lite_fused_eval.py",
+    "render_furnished_bank.py", "finish_hssd_followup.py",
 )
 CYCLES = tuple(f"av_localization_ju_hssd_20261205_{stamp}.md" for stamp in ("1210", "1400", "1410"))
 RESULTS = ("furnished_encoder_cycle26.json", "furnished_encoder_cycle26b.json",

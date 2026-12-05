@@ -1,0 +1,92 @@
+{
+  "cycle": "26",
+  "split": "val",
+  "seeds": [
+    {
+      "seed": 0,
+      "checkpoint_sha256": "ca14480908052c572c7ec15b50b1dd5f467a892b854639a9da1e14e89f0841e9",
+      "control": {
+        "checkpoint": "outputs/hssd_research/colleague_ft/control_s0/ep4.pt",
+        "checkpoint_sha256": "330ab26da0f43ecd6663b902975403dd073c4abe3113228da6c0f1a6b6684efb",
+        "training_arm": "control",
+        "training_seed": 0
+      },
+      "training_seconds_in_epochs": 47.02955985069275,
+      "metrics": {
+        "lite_fp_acoustic": {
+          "r1": 0.47941176470588237,
+          "delta_vs_colleague": -0.08676470588235294,
+          "paired_query_ci95_vs_colleague": [
+            -0.1264705882352941,
+            -0.04852941176470588
+          ],
+          "cycle13_control_r1": 0.5558823529411765,
+          "delta_vs_cycle13_control": -0.07647058823529412
+        },
+        "lite_furnished_acoustic": {
+          "r1": 0.7191176470588235,
+          "delta_vs_colleague": -0.03676470588235294,
+          "paired_query_ci95_vs_colleague": [
+            -0.07058823529411765,
+            -0.0029411764705882353
+          ],
+          "cycle13_control_r1": 0.75,
+          "delta_vs_cycle13_control": -0.030882352941176472
+        },
+        "full_fp_acoustic": {
+          "r1": 0.5794117647058824,
+          "delta_vs_colleague": -0.04411764705882353,
+          "paired_query_ci95_vs_colleague": [
+            -0.08529411764705883,
+            -0.0029411764705882353
+          ],
+          "cycle13_control_r1": 0.6558823529411765,
+          "delta_vs_cycle13_control": -0.07647058823529407
+        },
+        "full_furnished_acoustic": {
+          "r1": 0.8426470588235294,
+          "delta_vs_colleague": -0.05,
+          "paired_query_ci95_vs_colleague": [
+            -0.07794117647058824,
+            -0.022058823529411766
+          ],
+          "cycle13_control_r1": 0.8794117647058823,
+          "delta_vs_cycle13_control": -0.03676470588235292
+        },
+        "full_fp_fused_w015": {
+          "r1": 0.8808823529411764,
+          "delta_vs_colleague": 0.004411764705882353,
+          "paired_query_ci95_vs_colleague": [
+            -0.01911764705882353,
+            0.026470588235294117
+          ],
+          "cycle13_control_r1": 0.8911764705882353,
+          "delta_vs_cycle13_control": -0.010294117647058898
+        },
+        "full_furnished_fused_w015": {
+          "r1": 0.9602941176470589,
+          "delta_vs_colleague": -0.0029411764705882353,
+          "paired_query_ci95_vs_colleague": [
+            -0.01764705882352941,
+            0.010294117647058823
+          ],
+          "cycle13_control_r1": 0.9691176470588235,
+          "delta_vs_cycle13_control": -0.008823529411764675
+        }
+      },
+      "queries": 680,
+      "reference_colleague": {
+        "lite_fp_acoustic": 0.5661764705882353,
+        "lite_furnished_acoustic": 0.7558823529411764,
+        "full_fp_acoustic": 0.6235294117647059,
+        "full_furnished_acoustic": 0.8926470588235295,
+        "full_fp_fused_w015": 0.8764705882352941,
+        "full_furnished_fused_w015": 0.9632352941176471
+      },
+      "furnished_schedule_sha256": "9d3de34921216c4aeb14130e054cdc783d8e2700da2b37061a76a60909943781",
+      "vision_checkpoint_sha256": "b9626c0f8b5411f365d6151e7a760b8e79fffe5e6ee2abced6caaa7705a1c36f"
+    }
+  ],
+  "decision": "Pending",
+  "win_grade": 0
+}

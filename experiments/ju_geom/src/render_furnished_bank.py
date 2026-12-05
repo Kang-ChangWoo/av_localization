@@ -71,8 +71,8 @@ def read_json(path):
     return json.loads(path.read_text())
 
 
-def record_path(root, pose_id, scene=SCENE, base=0):
-    return root / "RIR/Observed/val" / scene / "records" / f"p{pose_id:05d}" / f"base_acoustic_yaw_{base:03d}.npy"
+def record_path(root, pose_id, scene=SCENE, base=0, *, role="Observed"):
+    return root / "RIR" / role / "val" / scene / "records" / f"p{pose_id:05d}" / f"base_acoustic_yaw_{base:03d}.npy"
 
 
 def absolute_registry(path):

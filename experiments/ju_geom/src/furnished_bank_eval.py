@@ -11,7 +11,7 @@ import numpy as np
 
 from common import OUT, paired_ci, save_npz_atomic
 from render_furnished_bank import (
-    DEST, SCENE, SCHEDULE_NAME, THREADS, read_json, record_path, scene_paths, sha,
+    DEST, FULL_BASES, SCENE, SCHEDULE_NAME, THREADS, read_json, record_path, scene_paths, sha,
 )
 
 TWIN_CKPT = OUT / "colleague_ft/twin_s0/ep4.pt"
@@ -42,19 +42,20 @@ def checked_paths(scene=SCENE):
     return [record_path(inputs.dest, p["pose_id"], scene) for p in bank["positions"]]
 
 
-def verify_record(path, meta, pose, schedule, schedule_hash):
+def verify_record(path, meta, pose, schedule, schedule_hash, base=0, *, role="Observed"):
+    geometry = ("canonical_map_extrusion", "geometry_sha256") if role == "FP" else ("furnished_native_scene", "scene_sha256")
     expected = {
-        "role": "Observed",
-        "geometry_kind": "furnished_native_scene",
+        "role": role,
+        "geometry_kind": geometry[0],
         "scene_id": schedule["scene_id"],
         "split": schedule["split"],
-        "geometry_sha256": schedule["scene_sha256"],
+        "geometry_sha256": schedule[geometry[1]],
         "schedule_sha256": schedule_hash,
         "pose_id": pose["pose_id"],
         "centre_xyz_m": pose["centre_xyz_m"],
-        "base_acoustic_yaw_deg": 0,
+        "base_acoustic_yaw_deg": base,
         "acoustics": schedule["acoustics"],
-        "microphone_angles_rad": schedule["microphone_angles_rad"],
+        "microphone_angles_rad": (np.asarray(schedule["microphone_angles_rad"]) + np.deg2rad(base)).tolist(),
         "acoustic_threads": THREADS,
         "cpu_only": True,
     }
@@ -63,30 +64,34 @@ def verify_record(path, meta, pose, schedule, schedule_hash):
             raise ValueError(f"Furnished RIR metadata mismatch on {key}: {path}")
 
 
-def build_features(paths, workers, scene=SCENE):
-    inputs = scene_paths(scene)
-    schedule_path = inputs.dest / SCHEDULE_NAME
+def build_features(paths, workers, scene=SCENE, *, full=False, render_dir=None, role="Observed"):
+    inputs = scene_paths(scene, full=full)
+    destination = render_dir if render_dir is not None else inputs.dest
+    schedule_path = destination / SCHEDULE_NAME
     schedule = read_json(schedule_path)
-    status = read_json(inputs.dest / "run/status.json")
+    status = read_json(destination / "run/status.json")
     if status["status"] != "complete" or status["total_records"] != len(paths):
         raise ValueError("Complete the verified furnished-bank render before evaluation")
     if (schedule["scene_id"] != scene or schedule["split"] != "val"
             or schedule["bank_source_sha256"] != sha(inputs.bank)
             or schedule["observed_schedule_sha256"] != sha(inputs.observed)):
         raise ValueError("Furnished-bank provenance disagrees with the preregistered inputs")
-    if any(p["base_headings"] != [0] for p in schedule["positions"]):
-        raise ValueError("Furnished bank must contain exactly one physical heading per cell")
-    if [record_path(inputs.dest, p["pose_id"], scene) for p in schedule["positions"]] != paths:
-        raise ValueError("Furnished pose IDs differ from the fixed pilot grid or its order")
+    bases = list(FULL_BASES) if full else [0]
+    if any(p["base_headings"] != bases for p in schedule["positions"]):
+        raise ValueError("Furnished bank physical headings differ from the fixed pilot protocol")
+    positions = [(pose, base) for pose in schedule["positions"] for base in bases]
+    if [record_path(destination, pose["pose_id"], scene, base, role=role) for pose, base in positions] != paths:
+        raise ValueError("Furnished poses or physical headings differ from the fixed pilot grid or its order")
 
     from colleague_encoder_eval import FULL, env_extract, extract
 
     # Match the checkpoint's training contract for finite RLR responses.
     feature_config = read_json(FULL / "runs/energy_coherence_envelope_seed42/config.json")["features"]
 
-    def read_record(path, pose, schedule_hash):
+    def read_record(path, position, schedule_hash):
+        pose, base = position
         meta = read_json(path.with_suffix(".json"))
-        verify_record(path, meta, pose, schedule, schedule_hash)
+        verify_record(path, meta, pose, schedule, schedule_hash, base, role=role)
         if meta["rir_sha256"] != sha(path):
             raise ValueError(f"Furnished RIR checksum mismatch: {path}")
         raw = np.load(path)
@@ -97,12 +102,12 @@ def build_features(paths, workers, scene=SCENE):
 
     digest = sha(schedule_path)
     with ThreadPoolExecutor(workers) as executor:
-        arrays = list(executor.map(partial(read_record, schedule_hash=digest), paths, schedule["positions"]))
+        arrays = list(executor.map(partial(read_record, schedule_hash=digest), paths, positions))
     features = [np.stack(values).astype(np.float16) for values in zip(*arrays)]
     with np.load(inputs.lite) as lite:
         xyz = lite["xyz"]
     np.testing.assert_array_equal(xyz, np.asarray([p["centre_xyz_m"] for p in schedule["positions"]], np.float32))
-    save_npz_atomic(inputs.dest / "bank_features.npz", energy=features[0], coherence=features[1],
+    save_npz_atomic(destination / "bank_features.npz", energy=features[0], coherence=features[1],
                     envelope=features[2], xyz=xyz, valid=np.ones(len(paths), dtype=bool), schedule_sha256=digest)
     return features, xyz, digest
 

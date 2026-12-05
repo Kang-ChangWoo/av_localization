@@ -68,9 +68,9 @@ def paired(floorplan, furnished):
     }
 
 
-def score_bank(model, scene, twins, bank_dir, query_count):
+def score_bank(model, scene, twins, bank_dir, query_count, *, bank_features=None):
     scores, vision, xy, truth, twin_scores = scene_lite_matrices(
-        model, scene, bank_dir=bank_dir, twin_features=twins)
+        model, scene, bank_dir=bank_dir, twin_features=twins, bank_features=bank_features)
     if len(truth) != query_count or not np.isfinite(vision).all():
         raise ValueError(f"Missing paired queries or nonfinite GT scores for {scene}")
     best_twin_cells = twin_scores.reshape(len(truth), -1).argmax(axis=1) // 6

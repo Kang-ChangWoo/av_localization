@@ -1,4 +1,4 @@
-WIN: 0 | Cycle 26 furnished-to-furnished encoder 사전등록 | src: outputs/hssd_research/furnished_encoder_cycle26.json
+WIN: 0 | Cycle 26 Pending (1/3 seed 평가) | src: outputs/hssd_research/furnished_encoder_cycle26.json
 Encoder 쪽 수정은 재현 가능한 이득이 약 +1 pt 이하였다 (`results/cycle13_seeds34_pairs.json`).
 Furnished bank는 acoustic +19 pt lite / +26.9 pt full, predicted-vision fused +8.7 pt를 회복했지만 test-time 가구 형상이 필요하다 (`results/furnished_bank_cycle18.json`, `results/furnished_bank_full_cycle20.json`).
 거친 주석은 약 30%, footprint box는 8%를 회복했고 큰 배치 오차에서 이득이 줄었다 (`outputs/hssd_research/{placement_replication_cycle24,box_bank_cycle21b,fidelity_ladder_cycle22}.json`).
@@ -17,3 +17,11 @@ Furnished bank는 acoustic +19 pt lite / +26.9 pt full, predicted-vision fused +
 GPU는 n1의 30분 연속 idle 증거가 있는 한 카드에서만 사용한다. 세 seed를 순차 학습하고 총 GPU 예약을 1시간 미만으로 제한한다. 학습 후 GPU를 반환하고 CPU 평가를 이어간다. 기존 5분 idle log와 live `nvidia-smi`, board 우선권 및 메시지를 확인한다.
 
 2026-12-05 캠페인 실행 변경 (창우 지시). 현재 유휴(≤2 GB 및 <5%)이고 보드 인계가 확인된 n1 카드에 카드당 한 seed를 올린다. 가능하면 병렬 실행한다. 학습과 평가 설정 및 판정 기준은 위 등록을 따른다. GPU6의 J1부터 시작하며 추가 카드 인계가 없으면 보드에 기록한 카드 및 시간 예산 안에서 순차 실행한다.
+
+## 캠페인 평가 결과
+
+| Seed | Lite furnished % | Lite floorplan pilot % | Full floorplan % | Full furnished % | Full furnished fused w=.15 % |
+|---|---:|---:|---:|---:|---:|
+| 0 | 71.91 | 47.94 | 57.94 | 84.26 | 96.03 |
+
+사전등록 판정에 필요한 평가가 아직 남아 있다.

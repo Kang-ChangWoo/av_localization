@@ -24,7 +24,9 @@ KST = timezone(timedelta(hours=9))
 MARK = "## 관측 결과"
 RESULT_SIZE_LIMIT = 5_000_000
 GPU_JOBS = {"q2": "02_cycle13_seeds34", "q3": "03_scaled116_seeds23", "q4": "04_scratch40"}
-CYCLE_IDS = {"q2": "1343", "q3": "1344", "q4": "1345", "cycle18": "1500", "cycle19": "1700"}
+CYCLE_IDS = {"q2": "1343", "q3": "1344", "q4": "1345", "cycle18": "1500", "cycle19": "1700", "cycle20": "2030",
+             "cycle21b": "0000", "cycle22": "0300", "cycle23": "0530", "cycle24": "0800",
+             "cycle25": "1200", "cycle26": "1210", "cycle27": "1330"}
 TRAILER = "Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
 
 
@@ -43,7 +45,8 @@ def git(repo, *args, **kwargs):
 
 
 def close_report(cycle, grade, headline, body, sources):
-    name = f"av_localization_ju_hssd_20261204_{CYCLE_IDS[cycle]}.md"
+    date = "20261205" if cycle in ("cycle21b", "cycle22", "cycle23", "cycle24", "cycle25", "cycle26", "cycle27") else "20261204"
+    name = f"av_localization_ju_hssd_{date}_{CYCLE_IDS[cycle]}.md"
     report = CYCLES / name
     mirror = MIRROR / "cycles" / name
     archived = [(path, MIRROR / "results" / filename) for path, filename in sources]
@@ -51,7 +54,15 @@ def close_report(cycle, grade, headline, body, sources):
         if path.stat().st_size > RESULT_SIZE_LIMIT:
             raise ValueError(f"Result exceeds 5 MB and must be indexed on storage: {path}")
     logs = {"cycle18": OUT / "logs/render_furnished_bank.log",
-            "cycle19": OUT / "logs/furnished_bank_cycle19_waiter.log"}
+            "cycle19": OUT / "logs/furnished_bank_cycle19_waiter.log",
+            "cycle20": OUT / "logs/furnished_bank_cycle20_waiter.log",
+            "cycle21b": OUT / "logs/box_bank_cycle21b_waiter.log",
+            "cycle22": OUT / "logs/fidelity_ladder_cycle22_waiter.log",
+            "cycle23": OUT / "logs/annotation_spec_cycle23_waiter.log",
+            "cycle24": OUT / "logs/placement_replication_cycle24_waiter.log",
+            "cycle25": OUT / "logs/fusion_furnished_cycle25.log",
+            "cycle26": OUT / "logs/furnished_encoder_cycle26_waiter.log",
+            "cycle27": OUT / "logs/oracle_descriptor_cycle27.log"}
     log = logs[cycle] if cycle in logs else JU / "queue/logs" / f"{GPU_JOBS[cycle]}.log"
     src = (archived[0][1] if archived else log).relative_to(JU)
     title = f"WIN: {grade} | {headline} | src: {src}\n"

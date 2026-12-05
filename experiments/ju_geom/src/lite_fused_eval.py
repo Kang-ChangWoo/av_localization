@@ -31,17 +31,21 @@ def z(x):
     x = x.reshape(len(x), -1).astype(np.float32); return (x - x.mean(1, keepdims=True)) / (x.std(1, keepdims=True) + 1e-6)
 
 
-def scene_lite_matrices(m, s, vision="vgt", mb=None, vision_dir=LITE, bank_dir=None, twin_features=None):
+def scene_lite_matrices(m, s, vision="vgt", mb=None, vision_dir=LITE, bank_dir=None, twin_features=None, *, bank_features=None):
     mb = mb or m
+    if bank_dir is not None:
+        if bank_features is not None:
+            raise ValueError("Supply either a bank directory or an explicit bank feature file")
+        bank_features = bank_dir / s / "bank_features.npz"
     with (np.load(LITE / f"{s}.npz") as d, np.load(LITE / f"{s}_env.npz") as n,
           np.load(vision_dir / f"{s}_{vision}.npz") as v):
         bv = d["valid"] & n["valid"]; qv = d["q_valid"] & n["q_valid"] & v["valid"]
         if not bv.any() or not qv.any():
             raise ValueError(f"No usable cells or queries in {s}")
-        if bank_dir is None:
+        if bank_features is None:
             E, C, N = d["energy"][bv], d["coherence"][bv], n["envelope"][bv]
         else:
-            with np.load(bank_dir / s / "bank_features.npz") as furnished:
+            with np.load(bank_features) as furnished:
                 np.testing.assert_array_equal(furnished["xyz"], d["xyz"])
                 np.testing.assert_array_equal(furnished["valid"], bv)
                 E, C, N = (furnished[key][bv] for key in ("energy", "coherence", "envelope"))
