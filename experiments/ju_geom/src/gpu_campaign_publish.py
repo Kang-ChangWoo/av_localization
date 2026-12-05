@@ -13,10 +13,11 @@ BRANCH = "ju/geom-acoustic"
 REMOTE_REF = f"refs/heads/{BRANCH}"
 SOURCE = (
     "finetune_twin_align.py", "furniture_descriptor_cycle28.py", "gpu_campaign_results.py",
-    "gpu_campaign_publish.py", "run_gpu_campaign_job.sh",
+    "gpu_campaign_publish.py", "run_gpu_campaign_job.sh", "run_gpu_campaign_queue.sh",
 )
 CYCLES = tuple(f"av_localization_ju_hssd_20261205_{stamp}.md" for stamp in ("1210", "1400", "1410"))
-RESULTS = ("furnished_encoder_cycle26.json", "furnished_encoder_cycle26b.json", "furniture_descriptor_cycle28.json")
+RESULTS = ("furnished_encoder_cycle26.json", "furnished_encoder_cycle26b.json",
+           "furniture_descriptor_cycle28.json", "MANIFEST_hssd_gpu_campaign_20261205.md")
 
 
 def publish():

@@ -44,7 +44,9 @@ def prepare_scene(scene):
     images = np.empty((len(rows), 48, 64, 3), np.uint8)
     for i, row in enumerate(rows):
         relative = Path(row["image_path"])
-        if relative != Path("UnLoc/RGB") / scene / "rgb" / f"{ids[i]:05d}.png":
+        allowed = {Path("UnLoc/RGB") / scene / directory / f"{ids[i]:05d}.png"
+                   for directory in ("rgb", "rgb_nohit_replacements")}
+        if relative not in allowed:
             raise ValueError(f"Unexpected image for sample {ids[i]}: {relative}")
         with Image.open(ROOT / relative) as image:
             if image.size != (640, 480):

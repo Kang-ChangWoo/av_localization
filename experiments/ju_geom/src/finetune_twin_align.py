@@ -10,7 +10,7 @@ CPU (encoder is small): ~4 min/epoch at 61k pairs.
 from __future__ import annotations
 
 import argparse, json, sys, time
-from itertools import cycle
+from itertools import cycle, islice
 
 import numpy as np
 import torch
@@ -105,7 +105,7 @@ def epoch_batches(scenes, names, neighbors, batch_size, rng, mode, shuffle):
     if mode == "combined":
         if not furnished or not twins:
             raise RuntimeError("Combined training requires distinct furnished positives and a twin batch")
-        for _, pair in zip(range(max(len(furnished), len(twins))), zip(cycle(furnished), cycle(twins))):
+        for pair in islice(zip(cycle(furnished), cycle(twins)), max(len(furnished), len(twins))):
             yield from pair
 
 
@@ -143,6 +143,8 @@ def main():
         for q in bank.parameters(): q.requires_grad_(False)
     params = list(model.parameters()) + (list(bank.parameters()) if a.towers == "two" else [])
     opt = torch.optim.Adam(params, lr=a.lr); sc = load_scenes(observed_only=observed_only); names = sorted(sc)
+    if combined and (len(names) != 116 or set(names) != set(scene_ids("train"))):
+        raise ValueError("Combined training requires the complete fixed 116-scene training split")
     print("scenes", len(sc), "pairs", sum(len(v["E_o"]) for v in sc.values()), flush=True); hist = []
     neighbors = {name: furnished_neighbors(v["xyz"], v["yaw"]) for name, v in sc.items()} if a.mode != "twin_pairs" else {}
     if neighbors:

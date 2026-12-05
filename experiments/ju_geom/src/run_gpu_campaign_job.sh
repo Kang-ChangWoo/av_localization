@@ -5,8 +5,8 @@ cd "$(dirname "$0")/.."
 job=$1
 gpu=$2
 case "$job" in
-    J[123]) cycle=26; offset=1; budget=600 ;;
-    J[456]) cycle=26b; offset=4; budget=900 ;;
+    J[123]) cycle=26; offset=1; budget=1800 ;;
+    J[456]) cycle=26b; offset=4; budget=1800 ;;
     J[789]) cycle=28; offset=7; budget=1800 ;;
     *) exit 2 ;;
 esac
