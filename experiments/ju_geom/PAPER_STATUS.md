@@ -24,11 +24,21 @@ WIN: 2 | Furnished bank oracle, 예측 UnLoc full acoustic +26.91 pt, fused +8.6
 | Furnished bank, Cycle 18–19 | 동료 encoder의 lite acoustic **+18.97 / +23.90 / +36.25 pt**. Pilot val 세 장면에서 acoustic과 GT-depth proxy fused가 같은 방향이다. 세 학습 seed에서 control·twin 두 가지씩 총 여섯 checkpoint가 재현을 뒷받침했다. (`results/furnished_bank_cycle18.json`, `results/furnished_bank_cycle19.json`) |
 | Full protocol, Cycle 20 | 한 pilot val 장면의 예측 UnLoc vision 및 전체 heading에서 acoustic **+26.91 pt** [22.94, 30.74], fused **+8.68 pt** [6.32, 11.03]. 세 학습 seed의 여섯 checkpoint와 역방향 twin 대조에서 방향을 확인했다. **WIN 2 oracle**이다. (`results/furnished_bank_full_cycle20.json`) |
 
+## 선행연구와 독창성 (초안)
+
+가구·칸막이가 빠진 평면도는 음향 전파 예측과 위치 추정을 바꾼다. Auris는 이 문제를 이동 수신기의 알려진 자세에서 **외부 음원 위치**를 찾는 과제로 정량화했다. 추론 중 누락 형상을 Gaussian primitive로 음원 후보와 함께 최적화하고, 시뮬레이션에서는 실제 누락 물체를 포함한 상한도 비교했다. Real Acoustic Fields(RAF)는 같은 방의 가구 유무에 따른 실측 RIR과 합성 파형 차이를 보여줬다. 저주파 잔향 연구도 가구의 물리적 영향을 다뤘다. AcousticAgent는 가구를 포함하는 평면도 기반 다실 RIR 합성과 음원 방 분류를 다뤘다. [Auris §4](https://arxiv.org/html/2612.02041v1#S4), [RAF 부록 A.1](https://arxiv.org/html/2403.18821v1#A1.SS0.SSS0.Px3), [가구와 잔향 시간](https://doi.org/10.1016/j.buildenv.2022.109480), [AcousticAgent §3–4](https://arxiv.org/html/2610.22936v2#S3)
+
+우리의 기여 후보는 능동 반향으로 **관측자 자신의 위치**를 추정할 때 가구가 후보 bank의 검색 성능을 얼마나 바꾸는지 정량화한 것이다. HSSD pilot validation에서 같은 furnished 질의와 후보 격자에 구조-only bank와 GT 가구를 반영한 bank를 대조했다. Lite 3장면의 acoustic R@1m은 **+18.97~+36.25 pp**였다. 한 장면의 full protocol(36 headings)에서는 acoustic **+26.91 pp**, 예측 UnLoc 시각 점수와 융합한 R@1m **+8.68 pp** [6.32, 11.03]였다. 융합 비교에서는 시각 점수와 가중치를 고정했다. [Cycle 19 결과](results/furnished_bank_cycle19.json), [Cycle 20 출처 및 비교 조건](related_work.md#hssd-수치와-비교-조건), [UnLoc](https://arxiv.org/abs/2509.11301)
+
+한 pilot 장면의 가구 표현·배치 ablation에서는 완전한 furnished bank의 acoustic 이득 중 true-height footprint box가 **7.8%**, 큰 가구 convex hull이 정확 배치에서 평균 **32.0%**, 수평축별 표준편차 10 cm의 배치 교란에서 평균 **29.5%**를 회복했다. 전체 가구 원본 mesh를 축별 표준편차 30 cm로 교란한 단일 실행의 회복률은 **10.1%**였다. 이 결과로 주석 정밀도에 대한 가설을 세울 수 있다. 장면 간 재현과 실제 주석 기반 성능은 후속 검증이 필요하다. [실험 조건·원본 경로와 전체 참고문헌](related_work.md)
+
 ## 억셉을 막는 핵심 문제
+
+- **가장 가까운 선행연구와의 중복 위험 · Auris.** 누락 형상이 위치 추정을 왜곡한다는 설명과 실제 누락 물체를 넣는 상한 비교가 겹친다. Auris의 실측 Walk 2 종점은 **1.0 m 대 10.4 m**였고, 시뮬레이션 197개 층 전체의 평균은 **2.31 m 대 2.45 m**였다(p = 0.055). 논문은 자기 위치 검색, 가구 형상·배치 민감도, 동일 예측 vision을 고정한 fused R@1m 대조에 기여를 한정한다. 직접적인 성능 비교에는 공통 과제와 입력 조건이 필요하다. [Auris §4.4–4.5](https://arxiv.org/html/2612.02041v1#S4.SS4), [비교표](related_work.md#auris와-hssd-비교)
 
 - 검증된 이득을 얻으려면 현재 테스트 시점에 실제 가구 형상이 필요하다. GT 가구 없이 단서를 복원하는 검증과 native stage 차이의 분리가 남았다. (`results/furnished_bank_cycle19.json`, `results/furnished_bank_full_cycle20.json`)
 - 기존 test는 **3장면**이며 과거에 반복 사용됐다. Lite **19장면**은 GT-depth vision 보조 판정이다. 새 방법을 고정한 뒤 별도 평가에서 예측 vision으로 fused 효과를 확인해야 한다. (`results/test_eval_from_emb_three_encoders.json`, `results/lite_fused_eval_cycle13.json`)
-- 시도한 fusion·encoder 학습 모듈은 주지표에서 재현할 개선을 보이지 않았다. 단서 제거, 무작위 단서, 고정 bank 대조로 새 모듈이 필요한지 검증한다. 선행 floorplan localization 연구와의 차이는 문헌 조사 서브에이전트에 맡길 후속 과제다.
+- 시도한 fusion·encoder 학습 모듈은 주지표에서 재현할 개선을 보이지 않았다. 단서 제거, 무작위 단서, 고정 bank 대조로 새 모듈이 필요한지 검증한다.
 
 ## 지금 깊게 개발 중인 것
 
